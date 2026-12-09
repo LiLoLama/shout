@@ -1145,5 +1145,13 @@ final class Loc: ObservableObject {
             "An open note can’t be saved right now. The folder stays until it is saved.",
         "Diese Notiz ist im Scratchpad offen und lässt sich gerade nicht sichern. Gelöscht wird sie erst danach.":
             "This note is open in the Scratchpad and can’t be saved right now. It will only be deleted after that.",
+
+        // Umformen in jeder App: Leiste unter der Pille und Knopf nach dem Diktat
+        "Umformen": "Rewrite",
+        "Markierung · %d Zeichen": "Selection · %d characters",
+        "Letztes Diktat": "Last dictation",
+        "Nichts zum Umformen markiert": "Nothing selected to rewrite",
+        "Sprechen: eigene Anweisung": "Speak: your own instruction",
+        "Letzte Anweisung: „%@“": "Last instruction: “%@”",
     ]
 }

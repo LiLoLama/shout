@@ -7,19 +7,20 @@ extension Notification.Name {
     static let shoutPillMoved = Notification.Name("shout.pillMoved")
 }
 
-/// Schwebende Pille unten am Bildschirm. Vier Modi:
+/// Schwebende Pille unten am Bildschirm. Fünf Modi:
 ///  - `.idle`      — nur sichtbar, wenn „Pille immer anzeigen" aktiv ist; klickbar zum Starten.
 ///  - `.armed`     — nur im Doppeltipp-Modus: der erste Tipp ist da, ein pulsierender
 ///                   Punkt wartet auf den zweiten. Nimmt keine Klicks an.
 ///  - `.recording` — pegel-reaktive Wellenform, flankiert von X (abbrechen) und ✓ (absenden).
 ///  - `.processing`— animierte Welle, bis der fertige Text eingefügt ist.
+///  - `.offer`     — nach einem Diktat ein paar Sekunden lang der Knopf „Umformen“.
 ///
 /// Das Panel ist `nonactivating` + akzeptiert den ersten Mausklick, damit Klicks
 /// den Tastaturfokus NICHT vom Zielfenster wegnehmen (sonst würde der Text falsch
 /// eingefügt).
 @MainActor
 final class RecordingIndicator {
-    enum Mode: Equatable { case idle, armed, recording, processing }
+    enum Mode: Equatable { case idle, armed, recording, processing, offer }
 
     final class PillModel: ObservableObject {
         @Published var level: Float = 0
@@ -44,6 +45,7 @@ final class RecordingIndicator {
         var onStart: () -> Void = {}
         var onCancel: () -> Void = {}
         var onSubmit: () -> Void = {}
+        var onOffer: () -> Void = {}
     }
 
     private let model = PillModel()
@@ -53,8 +55,19 @@ final class RecordingIndicator {
     /// Zustandswechsel sichtbar mit, während es verschwand.
     private var fadingPanel: NSPanel?
     private var persistent = false
+    /// Läuft ab, solange „Umformen“ angeboten wird; jeder andere Zustand
+    /// bricht ihn ab.
+    private var offerTimeout: Task<Void, Never>?
+
+    /// Klick auf „Umformen“ (vom Steuerteil gesetzt).
+    var onOffer: () -> Void = {}
+
+    /// Rahmen der Pille auf dem Bildschirm, solange sie zu sehen ist — die
+    /// Umformen-Leiste richtet sich danach.
+    var frameOnScreen: NSRect? { panel?.frame }
 
     init() {
+        model.onOffer = { [weak self] in self?.offerTapped() }
         // Bildschirm abgesteckt oder Auflösung geändert: neu setzen. Ohne das
         // bliebe die Pille an einer Stelle, die es nicht mehr gibt.
         NotificationCenter.default.addObserver(
@@ -92,9 +105,37 @@ final class RecordingIndicator {
     /// Erster Tipp im Doppeltipp-Modus: wartender Punkt.
     func showArmed() { present(.armed) }
 
+    /// Nach dem Einfügen: „Umformen“ als klickbarer Knopf, nach `seconds`
+    /// zurück in den Ruhezustand (bzw. ausgeblendet). Ein neues Diktat oder
+    /// jeder andere Zustand beendet das Angebot sofort.
+    func showOffer(seconds: TimeInterval) {
+        present(.offer)
+        offerTimeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.model.mode == .offer, self.panel != nil else { return }
+            self.finish()
+        }
+    }
+
+    /// Erst melden, solange die Pille noch als Knopf dasteht — die Leiste
+    /// liest gleich `frameOnScreen` —, dann das Angebot beenden, falls der
+    /// Steuerteil nicht schon einen anderen Zustand gesetzt hat.
+    private func offerTapped() {
+        guard model.mode == .offer else { return }
+        cancelOffer()
+        onOffer()
+        if model.mode == .offer, panel != nil { finish() }
+    }
+
+    private func cancelOffer() {
+        offerTimeout?.cancel()
+        offerTimeout = nil
+    }
+
     /// Zeigt einen Zustand — immer in Bewegung. Entsteht die Pille gerade erst,
     /// startet sie klein und poppt auf; stand sie schon da, formt sie sich um.
     private func present(_ mode: Mode) {
+        cancelOffer()
         model.motionReduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard panel == nil else { setMode(mode); return }
 
@@ -140,6 +181,7 @@ final class RecordingIndicator {
     }
 
     func hide() {
+        cancelOffer()
         guard let panel else { return }
         self.panel = nil
         fadingPanel = panel
@@ -179,8 +221,9 @@ final class RecordingIndicator {
 
     private func size(for mode: Mode) -> NSSize {
         let base = baseSize(for: mode)
-        // Senkrecht ist dieselbe Pille, nur gekippt.
-        return model.vertical ? NSSize(width: base.height, height: base.width) : base
+        // Senkrecht ist dieselbe Pille, nur gekippt. Der Knopf „Umformen“
+        // trägt Text und bleibt deshalb immer waagerecht.
+        return model.vertical && mode != .offer ? NSSize(width: base.height, height: base.width) : base
     }
 
     private func baseSize(for mode: Mode) -> NSSize {
@@ -189,6 +232,7 @@ final class RecordingIndicator {
         case .armed:      return NSSize(width: 34, height: 30)
         case .recording:  return NSSize(width: 150, height: 34)
         case .processing: return NSSize(width: 84, height: 28)
+        case .offer:      return NSSize(width: 110, height: 30)
         }
     }
 
@@ -449,6 +493,7 @@ private struct RecordingPill: View {
         .overlay(alignment: model.vertical ? .top : .leading) { cancelButton }
         .overlay(alignment: model.vertical ? .bottom : .trailing) { submitButton }
         .overlay { micButton }
+        .overlay { offerButton }
         .scaleEffect(bodyScale)
         // Der Körper folgt dem Zustand: Anlauf (Stauchen), dann Dehnen mit
         // leichtem Überschwingen. Reduzierte Bewegung bekommt dieselbe Abfolge
@@ -472,8 +517,9 @@ private struct RecordingPill: View {
         case .armed:      base = CGSize(width: 26, height: 26)
         case .recording:  base = CGSize(width: 111, height: 34)
         case .processing: base = CGSize(width: 84, height: 28)
+        case .offer:      base = CGSize(width: 104, height: 28)
         }
-        return model.vertical ? CGSize(width: base.height, height: base.width) : base
+        return model.vertical && model.mode != .offer ? CGSize(width: base.height, height: base.width) : base
     }
 
     /// Anlauf und Abgang. Beide bleiben unter 1, damit die Kapsel nie über den
@@ -513,7 +559,7 @@ private struct RecordingPill: View {
     /// Länge eines Balkens im aktuellen Zustand.
     private func length(_ i: Int, at t: TimeInterval) -> CGFloat {
         switch model.mode {
-        case .idle:
+        case .idle, .offer:
             return 0
         case .armed:
             return i == mid ? dotW : 0          // nur der Punkt steht
@@ -579,6 +625,31 @@ private struct RecordingPill: View {
         .opacity(model.mode == .idle ? 1 : 0)
         .allowsHitTesting(model.mode == .idle)
         .animation(.easeOut(duration: 0.14), value: model.mode)
+    }
+
+    /// Nach dem Diktat: derselbe Körper, gedehnt zum Knopf „Umformen“. Der
+    /// Text kommt erst, wenn die Kapsel breit genug ist, und geht als Erstes.
+    private var offerButton: some View {
+        let on = (model.mode == .offer)
+        return Button(action: model.onOffer) {
+            HStack(spacing: 5) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.shoutLive)
+                Text(Loc.t("Umformen"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .frame(width: 104, height: 28)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .opacity(on ? 1 : 0)
+        .allowsHitTesting(on)
+        .animation(on && !model.motionReduced ? .easeOut(duration: 0.16).delay(0.12)
+                                              : .easeOut(duration: 0.11), value: model.mode)
     }
 
     private func circleButton(system: String, tint: Color, filled: Bool = false,

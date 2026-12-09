@@ -455,6 +455,8 @@ targets:
       # Umformen: reine Entscheidungen (Quelle, Wieder-Markieren, Diktat über Markierung).
       - path: Sources/FlowLokal/RewriteFlow.swift
       - path: Sources/FlowLokal/RewriteBarKeys.swift
+      # Live-Text: welche Wörter die Pille zeigt und welche stehen bleiben.
+      - path: Sources/FlowLokal/LiveWords.swift
       # Umformen-Leiste: Panel und Ansicht, nur AppKit und SwiftUI.
       - path: Sources/FlowLokal/RewriteBar.swift
       - path: Sources/FlowLokal/Theme.swift

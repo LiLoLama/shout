@@ -218,6 +218,8 @@ targets:
           - FileTranscriptionQueue.swift
           - TranscriptStore.swift
           - MeetingRecorder.swift
+          # Schreibt den Mitschnitt in Fragmenten, damit er einen Absturz übersteht.
+          - MeetingFileWriter.swift
           - SpeakerAssignment.swift
           - SpeakerResplit.swift
           - SpeakerSeparator.swift
@@ -402,6 +404,7 @@ targets:
       - path: Sources/FlowLokal/MediaDecoder.swift
       - path: Sources/FlowLokal/TranscriptStore.swift
       - path: Sources/FlowLokal/MeetingRecorder.swift
+      - path: Sources/FlowLokal/MeetingFileWriter.swift
       # Vom MeetingRecorder mitbenutzt; nur System-Frameworks, keine Pakete.
       - path: Sources/FlowLokal/SystemAudioTap.swift
       - path: Sources/FlowLokal/AudioDevices.swift

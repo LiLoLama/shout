@@ -20,6 +20,10 @@ enum MeetingSource: String, CaseIterable, Sendable {
 /// das die Transkription ohnehin braucht. Sobald die Datei liegt, geht sie als ganz
 /// normaler Auftrag in die `FileTranscriptionQueue` — es gibt keinen zweiten
 /// Verarbeitungsweg.
+///
+/// Geschrieben wird über den `MeetingFileWriter` in Fragmenten: Stürzt die App
+/// ab oder wird sie hart beendet, bleibt die Datei bis auf die letzten Sekunden
+/// lesbar und taucht beim nächsten Start wieder in der Liste auf.
 @MainActor
 final class MeetingRecorder: ObservableObject {
 
@@ -42,7 +46,7 @@ final class MeetingRecorder: ObservableObject {
 
     /// Je Aufnahme frisch, damit ein Gerätewechsel sauber greift (wie beim Diktat).
     private var engine = AVAudioEngine()
-    private var file: AVAudioFile?
+    private var file: MeetingFileWriter?
     private var url: URL?
     /// Eigene Warteschlange fürs Schreiben: Die Datei-Ausgabe gehört nicht auf den
     /// Audio-Thread, sonst gibt es bei langsamem Speicher Aussetzer in der Aufnahme.
@@ -200,16 +204,10 @@ final class MeetingRecorder: ObservableObject {
         #endif
 
         let target = Self.recordingsDirectory().appendingPathComponent(Self.fileName())
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: Self.sampleRate,
-            AVNumberOfChannelsKey: 1,
-            AVEncoderBitRateKey: 32_000,
-        ]
-        let audioFile = try AVAudioFile(forWriting: target, settings: settings)
-        // Das Zielformat kommt von der Datei selbst — so passt die Umrechnung
-        // garantiert zu dem, was write(from:) erwartet.
-        let writeFormat = audioFile.processingFormat
+        let audioFile = try MeetingFileWriter(url: target, sampleRate: Self.sampleRate, bitRate: 32_000)
+        // Das Zielformat kommt vom Schreiber selbst — so passt die Umrechnung
+        // garantiert zu dem, was append erwartet.
+        let writeFormat = audioFile.format
 
         file = audioFile
         url = target
@@ -243,6 +241,7 @@ final class MeetingRecorder: ObservableObject {
         } catch {
             // Angefangene Datei nicht liegen lassen, sonst taucht ein leerer
             // Mitschnitt in der Liste auf.
+            audioFile.cancel()
             file = nil
             url = nil
             try? FileManager.default.removeItem(at: target)
@@ -383,9 +382,12 @@ final class MeetingRecorder: ObservableObject {
         guard isRecording else { return nil }
         teardown()
         let finished = url
-        // Erst hier freigeben: write(from:) läuft asynchron, die Datei muss bis zum
-        // Ende der Warteschlange am Leben bleiben.
-        writeQueue.sync { file = nil }
+        // Abschließen erst hinter allem, was schon in der Warteschlange steht:
+        // append läuft asynchron. Ab hier kommt nichts mehr dazu, weil write()
+        // ohne `file` nichts mehr einreiht.
+        let writer = file
+        file = nil
+        writeQueue.sync { writer?.finish() }
         url = nil
         return finished
     }
@@ -395,7 +397,9 @@ final class MeetingRecorder: ObservableObject {
         guard isRecording else { return }
         teardown()
         let started = url
-        writeQueue.sync { file = nil }
+        let writer = file
+        file = nil
+        writeQueue.sync { writer?.cancel() }
         url = nil
         if let started { try? FileManager.default.removeItem(at: started) }
     }
@@ -504,7 +508,7 @@ final class MeetingRecorder: ObservableObject {
         let frames = buffer.frameLength
         writeQueue.async {
             do {
-                try audioFile.write(from: buffer)
+                try audioFile.append(buffer)
             } catch {
                 NSLog("shout: Mitschnitt konnte nicht geschrieben werden: \(error)")
             }

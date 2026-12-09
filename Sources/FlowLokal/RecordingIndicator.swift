@@ -42,6 +42,9 @@ final class RecordingIndicator {
         /// Kapsel breiter und trägt rechts neben den Balken den Live-Text.
         @Published var liveCaption = false
         @Published var words: [LiveWord] = []
+        /// Luft rings um die Kapsel im Panel (für den Schein). Wird zusammen mit
+        /// der Panel-Position gesetzt, damit die Kapsel dabei nicht springt.
+        @Published var outset: CGFloat = 0
 
         /// Läuft gerade etwas von sich aus? Nur dann braucht die Pille einen
         /// Taktgeber; im Ruhezustand und bei Aufnahme genügen die Datenänderungen.
@@ -283,25 +286,32 @@ final class RecordingIndicator {
             // niemand; sichtbar ist nur die Kapsel, die SwiftUI umformt.
             let old = size(for: previous)
             setPanelFrame(NSSize(width: max(old.width, target.width),
-                                 height: max(old.height, target.height)))
+                                 height: max(old.height, target.height)), for: mode)
             // Danach auf die Zielgröße nachziehen: ein zu großes Panel bliebe als
             // unsichtbarer Klickfänger neben der Pille liegen.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
                 guard let self, self.panel != nil, self.layoutGeneration == generation else { return }
-                self.setPanelFrame(self.size(for: self.model.mode))
+                self.setPanelFrame(self.size(for: self.model.mode), for: self.model.mode)
             }
         } else {
-            setPanelFrame(target)
+            setPanelFrame(target, for: mode)
         }
         // Ohne Buttons (Verarbeiten, Warten auf den zweiten Tipp) → Klicks durchreichen.
         panel.ignoresMouseEvents = (mode == .processing || mode == .armed)
     }
 
-    private func setPanelFrame(_ s: NSSize) {
+    /// Bringt das Panel auf Größe und Position für `mode`. Bei Aufnahme hat das
+    /// Panel rings Luft für den Schein; es rückt um genau diese Luft nach außen,
+    /// damit die Kapsel selbst an derselben Stelle bleibt wie in Ruhe.
+    private func setPanelFrame(_ s: NSSize, for mode: Mode) {
         guard let panel else { return }
+        let outset = mode == .recording ? RecordingPill.glowMargin : 0
+        var instantly = Transaction()
+        instantly.disablesAnimations = true
+        withTransaction(instantly) { model.outset = outset }
         panel.setContentSize(s)
         panel.contentView?.frame = NSRect(origin: .zero, size: s)
-        panel.setFrameOrigin(targetOrigin(size: s))
+        panel.setFrameOrigin(targetOrigin(size: s, outset: outset))
     }
 
     /// Wohin die Kapsel im Panel gehört — abgeleitet aus der eingestellten Ecke.
@@ -336,18 +346,19 @@ final class RecordingIndicator {
     /// Rand: „Mitte" eines 3440 Punkt breiten Schirms liegt bei x ≈ 1720, und
     /// diesen Punkt gibt es auf dem eingebauten Display nicht mehr — der Code fand
     /// keinen passenden Bildschirm und klemmte auf den Rand.
-    private func targetOrigin(size s: NSSize) -> NSPoint {
+    private func targetOrigin(size s: NSSize, outset o: CGFloat) -> NSPoint {
         let d = UserDefaults.standard
         if d.bool(forKey: "pillCustom") {
             let spot = Self.customSpot()
             let vf = spot.screen.visibleFrame
             let center = PillPlacement.center(for: spot.fraction, in: vf)
-            let x = min(max(center.x - s.width / 2, vf.minX), vf.maxX - s.width)
-            let y = min(max(center.y - s.height / 2, vf.minY), vf.maxY - s.height)
+            // Die Luft für den Schein darf über den Rand ragen, die Kapsel nicht.
+            let x = min(max(center.x - s.width / 2, vf.minX - o), vf.maxX - s.width + o)
+            let y = min(max(center.y - s.height / 2, vf.minY - o), vf.maxY - s.height + o)
             return NSPoint(x: x, y: y)
         }
         let vf = NSScreen.main?.visibleFrame ?? .zero
-        let m = Self.margin
+        let m = Self.margin - o
         let anchor = d.string(forKey: "pillAnchor") ?? "bottomCenter"
         let x: CGFloat
         switch anchor {
@@ -533,7 +544,10 @@ private struct RecordingPill: View {
             if liveLayout {
                 LiveWordsView(words: model.words, reduced: model.motionReduced)
                     .frame(width: shell.width - 76, height: 22)
-                    .transition(.opacity.animation(.easeOut(duration: 0.14).delay(liveTextDelay)))
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(liveTextDelay)),
+                        // Beim Ende sofort weg: die Kapsel schrumpft schon.
+                        removal: .opacity.animation(.easeOut(duration: 0.06))))
             }
         }
         .frame(width: shell.width, height: shell.height)
@@ -546,7 +560,7 @@ private struct RecordingPill: View {
         .scaleEffect(bodyScale)
         // Auch in einer Ecke bleibt Abstand zur Fensterkante — sonst schnitte
         // sie dort den Schein ab.
-        .padding(rimGlows ? Self.glowMargin : 0)
+        .padding(model.outset)
         // Der Körper folgt dem Zustand: Anlauf (Stauchen), dann Dehnen mit
         // leichtem Überschwingen. Reduzierte Bewegung bekommt dieselbe Abfolge
         // ohne Federn — die Zustände bleiben unterscheidbar, es wippt nur nichts.

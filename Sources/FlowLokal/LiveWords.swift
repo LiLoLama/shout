@@ -42,4 +42,20 @@ enum LiveWords {
         let dazu = neu.dropFirst(ueberlappung).map { LiveWord(id: UUID(), text: $0) }
         return bleibend + dazu
     }
+
+    /// Steckt in diesen Samples (16 kHz) Sprache? Lautestes 0,1-s-Fenster über
+    /// der Schwelle, ab der auch das Zuschneiden der Aufnahme Sprache annimmt.
+    /// In Pausen spart das die Erkennung, und die Wörter bleiben stehen.
+    static func hasVoice(_ samples: ArraySlice<Float>, threshold: Float = 0.004) -> Bool {
+        let window = 1_600
+        var start = samples.startIndex
+        while start < samples.endIndex {
+            let end = min(start + window, samples.endIndex)
+            var sum: Float = 0
+            for i in start..<end { sum += samples[i] * samples[i] }
+            if (sum / Float(end - start)).squareRoot() > threshold { return true }
+            start = end
+        }
+        return false
+    }
 }

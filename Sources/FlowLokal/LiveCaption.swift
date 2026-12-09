@@ -23,11 +23,18 @@ final class LiveCaption {
         stop()
         words = []
         task = Task { [weak self] in
+            var letztesEnde: [Float] = []
             // Erst etwas Audio sammeln, sonst erkennt Nano aus 0,2 s nur Rauschen.
             try? await Task.sleep(for: .milliseconds(700))
             while !Task.isCancelled {
                 let samples = recorder.recentSamples(seconds: Self.windowSeconds)
-                if samples.count >= 8_000,
+                // Nur rechnen, wenn neues Audio da ist (ein hängender Eingang
+                // liefert immer dasselbe Fenster) und zuletzt jemand gesprochen hat.
+                let ende = Array(samples.suffix(1_600))
+                let neuesAudio = ende != letztesEnde
+                letztesEnde = ende
+                if samples.count >= 8_000, neuesAudio,
+                   LiveWords.hasVoice(samples.suffix(24_000)),
                    let text = await transcriber.transcribeLive(samples),
                    !Task.isCancelled, let self {
                     let neu = LiveWords.merge(self.words, with: LiveWords.last(of: text))

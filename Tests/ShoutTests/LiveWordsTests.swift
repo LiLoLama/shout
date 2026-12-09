@@ -74,4 +74,20 @@ final class LiveWordsTests: XCTestCase {
     func testLeeresNeuesErgebnisLeertDieReihe() {
         XCTAssertEqual(LiveWords.merge(woerter("a", "b"), with: []), [])
     }
+
+    // MARK: - Sprache im Fenster
+
+    func testStilleHatKeineSprache() {
+        XCTAssertFalse(LiveWords.hasVoice(ArraySlice(repeating: Float(0.001), count: 24_000)))
+    }
+
+    func testKurzerLauterAbschnittZaehltAlsSprache() {
+        var samples = [Float](repeating: 0, count: 24_000)
+        for i in 20_000..<21_600 { samples[i] = i.isMultiple(of: 2) ? 0.05 : -0.05 }
+        XCTAssertTrue(LiveWords.hasVoice(samples[...]))
+    }
+
+    func testLeeresFensterHatKeineSprache() {
+        XCTAssertFalse(LiveWords.hasVoice([]))
+    }
 }

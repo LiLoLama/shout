@@ -62,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Liest während der Aufnahme mit und füllt die Pille mit den letzten Wörtern.
     private let liveCaption = LiveCaption()
 
-    /// Live-Text in der Pille: Stil „Live-Text“ gewählt und nur mit Transcribe 2 Nano auf
+    /// Live-Text in der Pille: Stil „Live-Text“ gewählt, Pille waagerecht und nur mit Transcribe 2 Nano auf
     /// diesem Gerät — alle anderen Erkenner sind dafür zu langsam oder kosten
     /// je Durchgang eine Anfrage.
     private var liveTextWanted: Bool {
@@ -70,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             && Hardware.lokaleModelle
             && EngineSelection.decide(for: .audio) == .local
             && UserDefaults.standard.string(forKey: "asrModel") == CohereModel.nano.rawValue
+            // Senkrecht passt kein Wort in die Pille — dann gar nicht erst mitlesen.
+            && !RecordingIndicator.wantsVertical()
     }
     private let sounds = SoundCues()
 

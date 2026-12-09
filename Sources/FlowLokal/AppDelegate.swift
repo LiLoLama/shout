@@ -1169,6 +1169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 scratchpadSettings: scratchpadSettings,
                 onScratchpadCapture: { [weak self] rolle in self?.beginScratchpadCapture(rolle) },
                 noteTools: noteTools,
+                rewriteSettings: rewriteSettings,
                 onOpenNoteInPanel: { [weak self] id in self?.openNoteInPanel(id) },
                 onOpenResult: { [weak self] job in self?.openTranscriptWindow(for: job) },
                 onCloseResult: { [weak self] id in self?.closeTranscriptWindow(id) },

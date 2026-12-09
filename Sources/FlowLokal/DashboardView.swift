@@ -55,6 +55,8 @@ struct DashboardView: View {
     @ObservedObject var scratchpadSettings: ScratchpadSettings
     var onScratchpadCapture: (ScratchpadSettings.Role) -> Void = { _ in }
     var noteTools: NoteToolbox? = nil
+    /// Umformen in jeder App — Abschnitt auf der Seite „Aufnahme & Text“.
+    var rewriteSettings: RewriteSettings? = nil
     var onOpenNoteInPanel: ((UUID) -> Void)? = nil
     /// Öffnet bzw. schließt das Ergebnisfenster eines Auftrags. Die Fenster liegen
     /// beim AppDelegate, weil sie das Dashboard überdauern können.
@@ -178,7 +180,11 @@ struct DashboardView: View {
         case .aufnahme:
             SettingsView(settings: settings, onRecordHotkey: onRecordHotkey,
                          onPersistentPillChanged: onPersistentPillChanged,
-                         onPillPositionChanged: onPillPositionChanged)
+                         onPillPositionChanged: onPillPositionChanged,
+                         rewriteSettings: rewriteSettings,
+                         hotkeys: scratchpadSettings,
+                         onHotkeyCapture: onScratchpadCapture,
+                         transforms: noteTools?.transforms)
         case .meeting:
             MeetingView(queue: files, recorder: meetingRecorder,
                         modelReady: model.transcriberReady,

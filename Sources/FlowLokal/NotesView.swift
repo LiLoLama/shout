@@ -75,7 +75,6 @@ struct NotesView: View {
             if einstellungenOffen {
                 folderPanel
                 ScratchpadSettingsSection(settings: scratchpadSettings, onCapture: onScratchpadCapture)
-                if let transforms = tools?.transforms { TransformSettingsSection(store: transforms) }
             }
             if store.folderState == .unreachable {
                 banner(Loc.t("Der Ordner ist nicht erreichbar. Änderungen werden zwischengespeichert und landen dort, sobald er wieder da ist."))
@@ -480,11 +479,13 @@ private struct ScratchpadSettingsSection: View {
             }
             if settings.isEnabled {
                 ConsoleDivider()
-                tastenZeile(.scratchpad, titel: Loc.t("Scratchpad-Taste"),
-                            hilfe: Loc.t("Antippen blendet ein und aus, Halten diktiert hinein."))
+                HotkeyRoleRow(settings: settings, role: .scratchpad, title: Loc.t("Scratchpad-Taste"),
+                              help: Loc.t("Antippen blendet ein und aus, Halten diktiert hinein."),
+                              onCapture: onCapture)
                 ConsoleDivider()
-                tastenZeile(.inbox, titel: Loc.t("Eingangs-Taste"),
-                            hilfe: Loc.t("Diktiert in die Eingangs-Notiz, ohne ein Fenster zu öffnen."))
+                HotkeyRoleRow(settings: settings, role: .inbox, title: Loc.t("Eingangs-Taste"),
+                              help: Loc.t("Diktiert in die Eingangs-Notiz, ohne ein Fenster zu öffnen."),
+                              onCapture: onCapture)
                 ConsoleDivider()
                 FieldRow(title: Loc.t("Beim Öffnen")) {
                     ConsoleSegmented(selection: $settings.openBehavior, options: [
@@ -498,12 +499,24 @@ private struct ScratchpadSettingsSection: View {
         // Zugeklappt, Tabwechsel oder Fenster weg: Sonst bliebe die Aufnahme aktiv und beide Tasten abgemeldet.
         .onDisappear { settings.cancelCapture() }
     }
+}
 
-    private func tastenZeile(_ rolle: ScratchpadSettings.Role, titel: String, hilfe: String) -> some View {
+/// Eine globale Taste von shout. (Scratchpad, Eingang, Umformen): die Taste,
+/// „Ändern“, „Entfernen“; während der Aufnahme der Hinweis, und wenn das
+/// Anmelden scheiterte, der Grund.
+struct HotkeyRoleRow: View {
+    @ObservedObject var settings: ScratchpadSettings
+    let role: ScratchpadSettings.Role
+    let title: String
+    let help: String
+    let onCapture: (ScratchpadSettings.Role) -> Void
+
+    var body: some View {
+        let rolle = role
         let nimmtAuf = settings.capturing == rolle
         let zeile = settings.registrationProblems[rolle]
-            ?? (nimmtAuf ? (settings.captureHint ?? Loc.t("Drücke die Tastenkombination … (Esc bricht ab)")) : hilfe)
-        return FieldRow(title: titel, help: zeile) {
+            ?? (nimmtAuf ? (settings.captureHint ?? Loc.t("Drücke die Tastenkombination … (Esc bricht ab)")) : help)
+        return FieldRow(title: title, help: zeile) {
             HStack(spacing: 8) {
                 if nimmtAuf {
                     Keycap(text: "…")

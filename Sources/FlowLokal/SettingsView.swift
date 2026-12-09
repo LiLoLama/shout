@@ -6,6 +6,12 @@ struct SettingsView: View {
     let onRecordHotkey: () -> Void
     var onPersistentPillChanged: (Bool) -> Void = { _ in }
     var onPillPositionChanged: () -> Void = {}
+    /// Abschnitt „Umformen“: Schalter, Umformen-Taste (Rolle `.rewrite` der
+    /// Tasten-Einstellungen) und die eigenen Transforms.
+    var rewriteSettings: RewriteSettings? = nil
+    var hotkeys: ScratchpadSettings? = nil
+    var onHotkeyCapture: (ScratchpadSettings.Role) -> Void = { _ in }
+    var transforms: TransformStore? = nil
 
     @AppStorage("formattingEnabled") private var formattingEnabled = true
     @AppStorage("speechCommandsEnabled") private var speechCommands = false
@@ -132,6 +138,11 @@ struct SettingsView: View {
                     }
                 }
 
+                if let rewriteSettings, let hotkeys {
+                    RewriteSettingsSection(rewrite: rewriteSettings, hotkeys: hotkeys, onCapture: onHotkeyCapture)
+                    if let transforms { TransformSettingsSection(store: transforms) }
+                }
+
                 ConsolePanel(title: Loc.t("Sprache & Ton")) {
                     FieldRow(title: Loc.t("Diktier-Sprache"),
                              help: Loc.t("Sprache der Transkription. „Automatisch“ erkennt sie pro Aufnahme selbst.")) {
@@ -181,5 +192,54 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .onAppear { devices = AudioDevices.inputDevices() }
         .onChange(of: persistentPill) { _, newValue in onPersistentPillChanged(newValue) }
+    }
+}
+
+/// „Umformen in jeder App“: Hauptschalter und die drei Wege (Taste, Knopf an der
+/// Pille, Diktat über Markierung). Die Unter-Schalter sind ausgegraut, solange
+/// der Hauptschalter aus ist.
+private struct RewriteSettingsSection: View {
+    @ObservedObject var rewrite: RewriteSettings
+    @ObservedObject var hotkeys: ScratchpadSettings
+    let onCapture: (ScratchpadSettings.Role) -> Void
+
+    var body: some View {
+        ConsolePanel(title: Loc.t("Umformen")) {
+            FieldRow(title: Loc.t("Umformen aktiv"),
+                     help: Loc.t("Text in jeder App mit dem Sprachmodell umschreiben: als Mail, kürzer, als Liste oder nach eigener Anweisung. Aus heißt auch: kein Zauberstab in den Notizen.")) {
+                Toggle("", isOn: $rewrite.isEnabled).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+            }
+            ConsoleDivider()
+            Group {
+                FieldRow(title: Loc.t("Umformen-Taste"),
+                         help: Loc.t("Text markieren, Taste drücken: An der Pille klappt die Leiste auf. Ohne Markierung wirkt sie auf das letzte Diktat.")) {
+                    Toggle("", isOn: $rewrite.keyEnabled).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                }
+                if rewrite.keyEnabled {
+                    ConsoleDivider()
+                    HotkeyRoleRow(settings: hotkeys, role: .rewrite, title: Loc.t("Taste"),
+                                  help: Loc.t("Gilt in jeder App, solange shout. läuft."),
+                                  onCapture: onCapture)
+                }
+                ConsoleDivider()
+                FieldRow(title: Loc.t("Umformen an der Pille nach dem Diktat"),
+                         help: Loc.t("Nach dem Einfügen zeigt die Pille ein paar Sekunden lang „Umformen“. Ein Klick öffnet die Leiste für dieses Diktat.")) {
+                    Toggle("", isOn: $rewrite.pillButton).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                }
+                ConsoleDivider()
+                FieldRow(title: Loc.t("Markierten Text per Diktat umformen"),
+                         help: Loc.t("Markieren und diktieren formt den Text um, statt ihn zu ersetzen.")) {
+                    Toggle("", isOn: $rewrite.selectionDictation).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                }
+            }
+            .disabled(!rewrite.isEnabled)
+            .opacity(rewrite.isEnabled ? 1 : 0.45)
+        }
+        // Tabwechsel oder Fenster weg: Sonst bliebe die Aufnahme der Taste aktiv und die Tasten abgemeldet.
+        .onDisappear { if hotkeys.capturing == .rewrite { hotkeys.cancelCapture() } }
+        // Hauptschalter oder Taste aus, während die Taste aufgenommen wird: Aufnahme beenden.
+        .onChange(of: rewrite.keyActive) { _, aktiv in
+            if !aktiv, hotkeys.capturing == .rewrite { hotkeys.cancelCapture() }
+        }
     }
 }

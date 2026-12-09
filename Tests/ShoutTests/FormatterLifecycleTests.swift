@@ -1,0 +1,33 @@
+import XCTest
+
+final class FormatterLifecycleTests: XCTestCase {
+    func testTransformLaedtBeiBedarf() async throws {
+        let stub = StubTextEngine(answers: ["Neu"], readyAfterPrepare: true)
+        let f = Formatter(makeEngine: { stub })
+        let out = try await f.transform("Alt", instruction: "x")
+        XCTAssertEqual(out, "Neu")
+        let n = await stub.prepareCount; XCTAssertEqual(n, 1)
+    }
+    func testZweiGleichzeitigeAufrufeLadenEinmal() async throws {
+        let stub = StubTextEngine(answers: ["A", "B"], readyAfterPrepare: true, delay: .milliseconds(50))
+        let f = Formatter(makeEngine: { stub })
+        async let a = f.transform("x", instruction: "i"); async let b = f.transform("y", instruction: "i")
+        _ = try await (a, b)
+        let n = await stub.prepareCount; XCTAssertEqual(n, 1)
+    }
+    func testEntlaedtNachLeerlauf() async throws {
+        let stub = StubTextEngine(answers: ["Neu"], readyAfterPrepare: true)
+        let f = Formatter(config: .init(idleUnloadSeconds: 0.05), makeEngine: { stub })
+        _ = try await f.transform("Alt", instruction: "x")
+        try await Task.sleep(for: .milliseconds(200))
+        let u = await stub.unloadCount; XCTAssertEqual(u, 1)
+    }
+    func testBleibtGeladenWennAufbereitungAn() async throws {
+        let stub = StubTextEngine(answers: ["Neu"], readyAfterPrepare: true)
+        let f = Formatter(config: .init(idleUnloadSeconds: 0.05), makeEngine: { stub })
+        await f.setKeepLoaded(true)
+        _ = try await f.transform("Alt", instruction: "x")
+        try await Task.sleep(for: .milliseconds(200))
+        let u = await stub.unloadCount; XCTAssertEqual(u, 0)
+    }
+}

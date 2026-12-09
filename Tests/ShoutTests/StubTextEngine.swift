@@ -33,6 +33,9 @@ actor StubTextEngine: TextEngine {
     private(set) var recordedSystems: [String] = []
     private(set) var prepareCount = 0
     private(set) var warmUpCount = 0
+    private(set) var unloadCount = 0
+    /// Erst `prepare` macht die Attrappe bereit (wie das echte Modell).
+    private let readyAfterPrepare: Bool
 
     init(answers: [String?] = [],
          fallback: String? = nil,
@@ -41,10 +44,12 @@ actor StubTextEngine: TextEngine {
          chunkTargetLength: Int = 1500,
          chunkMinLength: Int = 1000,
          callTimeout: TimeInterval? = nil,
+         readyAfterPrepare: Bool = false,
          delay: Duration? = nil) {
+        self.readyAfterPrepare = readyAfterPrepare
         self.answers = answers
         self.fallback = fallback
-        self.isReady = isReady
+        self.isReady = readyAfterPrepare ? false : isReady
         self.displayName = displayName
         self.chunkTargetLength = chunkTargetLength
         self.chunkMinLength = chunkMinLength
@@ -54,7 +59,13 @@ actor StubTextEngine: TextEngine {
 
     func prepare(reset: Bool, onProgress: (@Sendable (Double) -> Void)?) async {
         prepareCount += 1
+        if readyAfterPrepare { isReady = true }
         onProgress?(1)
+    }
+
+    func unload() async {
+        unloadCount += 1
+        isReady = false
     }
 
     func warmUp() async { warmUpCount += 1 }

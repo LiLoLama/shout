@@ -1,4 +1,5 @@
 import Foundation
+import MLX
 import MLXLLM
 import MLXLMCommon
 import MLXHuggingFace
@@ -116,6 +117,21 @@ actor LocalTextEngine: TextEngine {
         let session = ChatSession(container, instructions: "Antworte knapp.",
                                   generateParameters: GenerateParameters(maxTokens: 1))
         _ = try? await session.respond(to: "Hallo")
+    }
+
+    // MARK: - Entladen
+
+    /// Gibt Modell und GPU-Puffer frei (Leerlauf). `isReady` fällt auf `false`,
+    /// damit das nächste `prepare` wirklich neu lädt. Dass dabei kein `respond`
+    /// läuft, stellt der Router sicher (`Formatter`: Entladen nur über die
+    /// `loadChain` und nur ohne laufende Aufrufe).
+    func unload() async {
+        container = nil
+        isReady = false
+        loadedModel = nil
+        #if !arch(x86_64)
+        Memory.clearCache()
+        #endif
     }
 
     // MARK: - Aufruf

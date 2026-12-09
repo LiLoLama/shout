@@ -62,6 +62,15 @@ protocol TextEngine: Actor {
     /// Ein Aufruf ans Modell. Wirft bei jedem Fehler; der Router entscheidet,
     /// was das für den Text bedeutet.
     func respond(system: String, user: String, temperature: Float) async throws -> String
+
+    /// Gibt das Modell aus dem Speicher frei. Danach ist `isReady` `false`, und
+    /// ein späteres `prepare` lädt neu. Die Standardimplementierung tut nichts:
+    /// Anbieter halten kein Modell im Prozess.
+    func unload() async
+}
+
+extension TextEngine {
+    func unload() async {}
 }
 
 /// Führt `operation` aus und bricht nach `seconds` ab. Bei `nil` läuft sie ohne

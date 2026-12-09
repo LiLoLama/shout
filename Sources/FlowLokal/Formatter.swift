@@ -32,6 +32,9 @@ actor Formatter {
     struct Config {
         /// Diktate kürzer als das fügen wir roh ein (spart LLM-Latenz).
         var minCharsForFormatting = 40
+        /// So lange darf das Modell ungenutzt geladen bleiben, bevor es entladen
+        /// wird (nur wenn die Aufbereitung nicht dauerhaft an ist).
+        var idleUnloadSeconds: TimeInterval = 600
     }
 
     private let config: Config
@@ -51,6 +54,17 @@ actor Formatter {
     /// Eigener Ladezustand des Routers: deckt das Fenster ab, in dem die Engine
     /// gerade erst gebaut wird und ihr eigenes `isLoading` noch `false` steht.
     private var routerLoading = false
+
+    /// `true`, solange die Diktat-Aufbereitung an ist: dann bleibt das Modell
+    /// geladen und der Leerlauf-Timer entlädt nicht.
+    private var keepLoaded = false
+    /// Laufende `transform`/`minutes`/`describeVoice`-Aufrufe. Entladen passiert
+    /// nur bei 0 — sonst würde unter einem laufenden `respond` das Modell wegfallen.
+    private var activeCalls = 0
+    /// Ein Entladen ist eingereiht oder läuft. Wer jetzt `ensureLoaded` ruft,
+    /// darf sich nicht auf ein altes `isReady` verlassen.
+    private var unloadPending = false
+    private var idleTask: Task<Void, Never>?
 
     init(config: Config = Config(), makeEngine: @escaping @Sendable () -> any TextEngine) {
         self.config = config
@@ -94,17 +108,22 @@ actor Formatter {
         await enqueue(reset: true, onProgress: onProgress)
     }
 
-    private func enqueue(reset: Bool, onProgress: (@Sendable (Double) -> Void)?) async {
+    private func enqueue(reset: Bool, ifNeeded: Bool = false,
+                         onProgress: (@Sendable (Double) -> Void)?) async {
         let previous = loadChain
         let task = Task { [self] in
             await previous?.value            // strikt nach der vorherigen Operation
-            await performLoad(reset: reset, onProgress: onProgress)
+            await performLoad(reset: reset, ifNeeded: ifNeeded, onProgress: onProgress)
         }
         loadChain = task
         await task.value
     }
 
-    private func performLoad(reset: Bool, onProgress: (@Sendable (Double) -> Void)?) async {
+    private func performLoad(reset: Bool, ifNeeded: Bool,
+                             onProgress: (@Sendable (Double) -> Void)?) async {
+        // Gleichzeitige `ensureLoaded` reihen sich alle ein; erst in der Kette
+        // zeigt sich, ob das Laden des Vorgängers schon gereicht hat.
+        if ifNeeded, !reset, let engine, await engine.isReady { return }
         routerLoading = true
         defer { routerLoading = false }
         if reset || engine == nil { engine = makeEngine() }
@@ -113,6 +132,69 @@ actor Formatter {
 
     func warmUp() async {
         await engine?.warmUp()
+    }
+
+    // MARK: - Laden bei Bedarf, Entladen im Leerlauf
+
+    /// Lädt das Modell, falls es nicht bereit ist. Hängt sich an dieselbe
+    /// `loadChain` wie `load`: gleichzeitige Aufrufe warten auf dasselbe Laden.
+    func ensureLoaded() async {
+        if !unloadPending, let engine, await engine.isReady { return }
+        await enqueue(reset: false, ifNeeded: true, onProgress: nil)
+    }
+
+    /// `true` = Aufbereitung an, das Modell bleibt geladen. `false` startet den
+    /// Leerlauf-Timer, falls schon etwas geladen ist.
+    func setKeepLoaded(_ keep: Bool) async {
+        keepLoaded = keep
+        if keep {
+            idleTask?.cancel()
+            idleTask = nil
+        } else if engine != nil {
+            restartIdleTimer()
+        }
+    }
+
+    /// Klammert eine Nutzung des Modells: zählt sie, lädt bei Bedarf und stellt
+    /// danach den Leerlauf-Timer neu.
+    private func usingModel() async {
+        activeCalls += 1
+        idleTask?.cancel()
+        await ensureLoaded()
+    }
+
+    private func finishedUsingModel() {
+        activeCalls -= 1
+        restartIdleTimer()
+    }
+
+    private func restartIdleTimer() {
+        idleTask?.cancel()
+        idleTask = nil
+        guard !keepLoaded, activeCalls == 0 else { return }
+        let seconds = config.idleUnloadSeconds
+        idleTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.unloadIfIdle()
+        }
+    }
+
+    /// Entladen läuft über die `loadChain` und nur ohne laufende Aufrufe: Wer
+    /// `activeCalls` erhöht, bevor er `ensureLoaded` ruft, sieht entweder noch
+    /// nichts (dann überspringt das Entladen) oder `unloadPending` (dann lädt er
+    /// hinter dem Entladen neu). Ein `respond` trifft nie auf ein entladenes Modell.
+    private func unloadIfIdle() async {
+        guard !keepLoaded, activeCalls == 0, !unloadPending, engine != nil else { return }
+        unloadPending = true
+        let previous = loadChain
+        let task = Task { [self] in
+            await previous?.value
+            if !keepLoaded, activeCalls == 0 { await engine?.unload() }
+        }
+        loadChain = task
+        await task.value
+        unloadPending = false
     }
 
     // MARK: - Formatierung
@@ -197,7 +279,10 @@ actor Formatter {
     func minutes(from raw: String, termHint: String? = nil,
                  onProgress: (@Sendable (Double) -> Void)? = nil) async -> String? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let engine, await engine.isReady, !text.isEmpty else { return nil }
+        guard !text.isEmpty else { return nil }
+        await usingModel()
+        defer { finishedUsingModel() }
+        guard let engine, await engine.isReady else { return nil }
 
         // Größere Abschnitte als beim Diktat: Das Modell soll hier gliedern und
         // verdichten, nicht Wort für Wort putzen — und jeder Aufruf kostet Zeit.
@@ -327,6 +412,8 @@ actor Formatter {
     /// Lässt das Modell den Sprach-/Diktierstil in 2–3 knappen deutschen Sätzen
     /// beschreiben.
     func describeVoice(from sample: String) async -> String? {
+        await usingModel()
+        defer { finishedUsingModel() }
         guard let engine, await engine.isReady else { return nil }
         let system = """
         Du analysierst den Sprach- und Diktierstil einer Person anhand ihrer Diktate. \
@@ -341,6 +428,8 @@ actor Formatter {
     /// `FormattingGuard` — eine abweichende Antwort ist hier gewollt. Ein zweiter
     /// Versuch nur bei vorübergehenden Fehlern, Zeitlimit wie bei der Hintergrundarbeit.
     func transform(_ text: String, instruction: String) async throws -> String {
+        await usingModel()
+        defer { finishedUsingModel() }
         guard let engine, await engine.isReady else { throw TransformError.noModel }
         guard text.count <= TransformPrompt.maxLength else { throw TransformError.tooLong }
         let system = TransformPrompt.system(instruction: instruction)

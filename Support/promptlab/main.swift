@@ -38,6 +38,11 @@ Regeln:
 Gib AUSSCHLIESSLICH den bereinigten Text aus — keine Erklärung, keine Anführungszeichen, kein Codeblock.
 """
 
+if let i = CommandLine.arguments.firstIndex(of: "tempo") {
+    try await tempoVergleich(modelle: Array(CommandLine.arguments[(i + 1)...]))
+    exit(0)
+}
+
 let modelID = UserDefaults.standard.string(forKey: "formatModel") ?? "mlx-community/gemma-4-e4b-it-4bit"
 FileHandle.standardError.write("Lade \(modelID) …\n".data(using: .utf8)!)
 

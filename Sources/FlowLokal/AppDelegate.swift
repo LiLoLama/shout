@@ -143,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     let scratchpadSettings = ScratchpadSettings()
+    let rewriteSettings = RewriteSettings()
     private let scratchpadMic = ScratchpadMicState()
     private let scratchpadKey = GlobalHotkey()
     private let inboxKey = GlobalHotkey()
@@ -1168,6 +1169,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         snapshot.scratchpadEnabled = felder.enabled
         snapshot.scratchpadOpenBehavior = felder.openBehavior
         snapshot.scratchpadKeys = felder.keys
+        let umformen = rewriteSettings.backupFields
+        snapshot.rewriteEnabled = umformen.enabled
+        snapshot.rewriteKey = umformen.key
+        snapshot.rewritePillButton = umformen.pillButton
+        snapshot.rewriteSelectionDictation = umformen.selectionDictation
         snapshot.notesFolderPath = NotesFolder.current().path
         snapshot.inboxFileName = UserDefaults.standard.string(forKey: ScratchpadModel.inboxFileNameKey)
         var bundle = BackupBundle(dictionary: dictionary.contents, history: history.entries,
@@ -1235,6 +1241,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let abgelehnt = scratchpadSettings.apply(.init(enabled: an, openBehavior: verhalten, keys: tasten),
                                                      dictationKey: diktat)
             if !abgelehnt.isEmpty { hinweise.append(Loc.t("Scratchpad-Taste nicht übernommen (belegt oder ungültig).")) }
+        }
+        if let an = s.rewriteEnabled, let taste = s.rewriteKey,
+           let pille = s.rewritePillButton, let auswahl = s.rewriteSelectionDictation {
+            rewriteSettings.apply(.init(enabled: an, key: taste, pillButton: pille, selectionDictation: auswahl))
         }
         // Ordner nur, wenn es ihn hier gibt; mit ungesichertem Text bleibt der alte.
         var ordnerPasst = false

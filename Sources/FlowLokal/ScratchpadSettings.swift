@@ -9,6 +9,8 @@ final class ScratchpadSettings: ObservableObject {
     enum Role: String, CaseIterable {
         case scratchpad
         case inbox
+        /// Umformen in jeder App (kein Notizen-Kürzel; die Zeile liegt in den Umformen-Einstellungen).
+        case rewrite
     }
 
     @Published var isEnabled: Bool {
@@ -50,11 +52,19 @@ final class ScratchpadSettings: ObservableObject {
                 } else {
                     // Beschädigt: die Vorgabe, nicht still „Keine“.
                     combos[rolle] = (try? JSONDecoder().decode(HotkeyCombo.self, from: daten))
-                        ?? (rolle == .scratchpad ? .scratchpadDefault : .inboxDefault)
+                        ?? Self.defaultCombo(for: rolle)
                 }
             } else {
-                combos[rolle] = rolle == .scratchpad ? .scratchpadDefault : .inboxDefault
+                combos[rolle] = Self.defaultCombo(for: rolle)
             }
+        }
+    }
+
+    private static func defaultCombo(for rolle: Role) -> HotkeyCombo {
+        switch rolle {
+        case .scratchpad: return .scratchpadDefault
+        case .inbox: return .inboxDefault
+        case .rewrite: return .rewriteDefault
         }
     }
 

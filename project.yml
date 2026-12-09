@@ -436,6 +436,7 @@ targets:
       - path: Sources/FlowLokal/HotkeyPressClassifier.swift
       - path: Sources/FlowLokal/DictationTarget.swift
       - path: Sources/FlowLokal/ScratchpadSettings.swift
+      - path: Sources/FlowLokal/RewriteSettings.swift
       - path: Sources/FlowLokal/GlobalHotkey.swift
       - path: Sources/FlowLokal/PanelPlacement.swift
       # Beenden wartet auf ein laufendes Diktat: genau eine Antwort an AppKit.

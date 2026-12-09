@@ -30,6 +30,11 @@ struct SettingsSnapshot: Codable {
     var scratchpadOpenBehavior: String? = nil
     /// Rolle → `HotkeyCombo` als JSON; leere Daten heißen „Keine“.
     var scratchpadKeys: [String: Data]? = nil
+    // Umformen — fehlen in älteren Backups. Die Taste steckt in `scratchpadKeys` (Rolle „rewrite“).
+    var rewriteEnabled: Bool? = nil
+    var rewriteKey: Bool? = nil
+    var rewritePillButton: Bool? = nil
+    var rewriteSelectionDictation: Bool? = nil
     var notesFolderPath: String? = nil
     var inboxFileName: String? = nil
     // Hinweis: Ältere Backups enthalten noch ein "licenseKey"-Feld (aus der Zeit

@@ -28,6 +28,8 @@ struct HotkeyCombo: Codable, Equatable {
     static let scratchpadDefault = HotkeyCombo(keyCode: 45, flags: [.control, .option])
     /// ⌃⌥I
     static let inboxDefault = HotkeyCombo(keyCode: 34, flags: [.control, .option])
+    /// ⌃⌥U — Umformen
+    static let rewriteDefault = HotkeyCombo(keyCode: 32, flags: [.control, .option])
 
     /// „⌃⌥N“
     @MainActor

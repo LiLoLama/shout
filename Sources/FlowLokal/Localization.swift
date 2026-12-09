@@ -1078,6 +1078,7 @@ final class Loc: ObservableObject {
         "Schreibe als Mail …": "Writing as email…",
         "Fasse zusammen …": "Summarizing…",
         "Erstelle To-dos …": "Making to-dos…",
+        "Letzte Anweisung": "Last instruction",
         "Übersetze …": "Translating…",
         "Aufgeräumt": "Cleaned up",
         "Als Mail umgeschrieben": "Rewritten as email",

@@ -219,6 +219,7 @@ targets:
           - TranscriptStore.swift
           - MeetingRecorder.swift
           - SpeakerAssignment.swift
+          - SpeakerResplit.swift
           - SpeakerSeparator.swift
           - TextChunker.swift
           - AudioRecorder.swift
@@ -397,6 +398,7 @@ targets:
       - path: Sources/FlowLokal/TranscriptLayout.swift
       - path: Sources/FlowLokal/TranscriptMinutes.swift
       - path: Sources/FlowLokal/SpeakerAssignment.swift
+      - path: Sources/FlowLokal/SpeakerResplit.swift
       - path: Sources/FlowLokal/MediaDecoder.swift
       - path: Sources/FlowLokal/TranscriptStore.swift
       - path: Sources/FlowLokal/MeetingRecorder.swift

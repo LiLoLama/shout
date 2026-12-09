@@ -24,7 +24,7 @@ struct SettingsView: View {
     @AppStorage("pillCustom") private var pillCustom = false
     /// Fixiert: Die Pille lässt sich nicht mehr aus Versehen verschieben.
     @AppStorage("pillLocked") private var pillLocked = false
-    @AppStorage("pill.liveText") private var pillLiveText = true
+    @AppStorage("pill.style") private var pillStyle = "live"
     @AppStorage("pillOrientation") private var pillOrientation = "auto"
     @AppStorage("preferredMicUID") private var micUID = ""
     @State private var devices: [AudioDevices.Device] = []
@@ -108,9 +108,13 @@ struct SettingsView: View {
                         Toggle("", isOn: $pillLocked).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
                     }
                     ConsoleDivider()
-                    FieldRow(title: Loc.t("Live-Text in der Pille"),
-                             help: Loc.t("Zeigt beim Diktieren die zuletzt gesprochenen Wörter. Nur mit Transcribe 2 Nano, das schnell genug mitliest.")) {
-                        Toggle("", isOn: $pillLiveText).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                    FieldRow(title: Loc.t("Stil der Pille"),
+                             help: Loc.t("„Live-Text“ zeigt beim Diktieren die zuletzt gesprochenen Wörter (nur mit Transcribe 2 Nano). „Pegel“ zeigt nur die Lautstärke — ruhiger, wenn dich mitlaufender Text ablenkt.")) {
+                        Picker("", selection: $pillStyle) {
+                            Text(Loc.t("Live-Text")).tag("live")
+                            Text(Loc.t("Pegel")).tag("level")
+                        }
+                        .labelsHidden().pickerStyle(.segmented).frame(maxWidth: 180)
                     }
                     ConsoleDivider()
                     FieldRow(title: Loc.t("Ausrichtung der Pille"),

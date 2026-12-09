@@ -62,11 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Liest während der Aufnahme mit und füllt die Pille mit den letzten Wörtern.
     private let liveCaption = LiveCaption()
 
-    /// Live-Text in der Pille: eingeschaltet und nur mit Transcribe 2 Nano auf
+    /// Live-Text in der Pille: Stil „Live-Text“ gewählt und nur mit Transcribe 2 Nano auf
     /// diesem Gerät — alle anderen Erkenner sind dafür zu langsam oder kosten
     /// je Durchgang eine Anfrage.
     private var liveTextWanted: Bool {
-        (UserDefaults.standard.object(forKey: "pill.liveText") as? Bool ?? true)
+        (UserDefaults.standard.string(forKey: "pill.style") ?? "live") == "live"
             && Hardware.lokaleModelle
             && EngineSelection.decide(for: .audio) == .local
             && UserDefaults.standard.string(forKey: "asrModel") == CohereModel.nano.rawValue

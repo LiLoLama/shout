@@ -257,7 +257,9 @@ final class RecordingIndicator {
             return model.liveCaption && !model.vertical
                 ? NSSize(width: RecordingPill.liveShell.width + 2 * RecordingPill.glowMargin,
                          height: RecordingPill.liveShell.height + 2 * RecordingPill.glowMargin)
-                                                        : NSSize(width: 150, height: 34)
+                                                        // Pegel-Stil: so schmal wie bisher, nur mit Luft für den Schein.
+                : NSSize(width: 111 + 2 * RecordingPill.glowMargin,
+                         height: 34 + 2 * RecordingPill.glowMargin)
         case .processing: return NSSize(width: 84, height: 28)
         case .offer:      return NSSize(width: 110, height: 30)
         }
@@ -544,7 +546,7 @@ private struct RecordingPill: View {
         .scaleEffect(bodyScale)
         // Auch in einer Ecke bleibt Abstand zur Fensterkante — sonst schnitte
         // sie dort den Schein ab.
-        .padding(liveLayout ? Self.glowMargin : 0)
+        .padding(rimGlows ? Self.glowMargin : 0)
         // Der Körper folgt dem Zustand: Anlauf (Stauchen), dann Dehnen mit
         // leichtem Überschwingen. Reduzierte Bewegung bekommt dieselbe Abfolge
         // ohne Federn — die Zustände bleiben unterscheidbar, es wippt nur nichts.
@@ -583,8 +585,11 @@ private struct RecordingPill: View {
     /// Der Rand der Kapsel. Mit Live-Text leuchtet er orange und atmet mit der
     /// Lautstärke: in Stille ein ruhiger, schwacher Ring, beim Sprechen ein
     /// heller Saum mit weichem Schein nach außen.
+    /// Bei jeder Aufnahme trägt der Rand den Pegel — in beiden Stilen gleich.
+    private var rimGlows: Bool { model.mode == .recording }
+
     @ViewBuilder private var rim: some View {
-        if liveLayout {
+        if rimGlows {
             let l = glowLevel
             Capsule()
                 .strokeBorder(Color.shoutLive.opacity(0.32 + 0.6 * l), lineWidth: 1.2 + 0.5 * l)
@@ -628,7 +633,7 @@ private struct RecordingPill: View {
                     : .spring(response: 0.34, dampingFraction: 0.7)
                         .delay(Double(abs(i - mid)) * 0.035),
                    value: model.mode)
-        .animation(.easeOut(duration: 0.1), value: model.level)
+        .animation(.easeOut(duration: 0.16), value: model.level)
     }
 
     /// Länge eines Balkens im aktuellen Zustand.
@@ -640,7 +645,9 @@ private struct RecordingPill: View {
             return i == mid ? dotW : 0          // nur der Punkt steht
         case .recording:
             let l = CGFloat(model.level)
-            return minH + (maxH - minH) * min(1, l * weights[i])
+            // Ruhiger als früher: Die Lautstärke zeigt vor allem der Rand,
+            // die Balken schwingen nur noch mit.
+            return minH + (maxH * 0.75 - minH) * min(1, l * weights[i])
         case .processing:
             return minH + (maxH * 0.72 - minH) * wave(i, at: t)
         }

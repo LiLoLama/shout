@@ -9,6 +9,8 @@ import AppKit
 final class TextInjector {
 
     private let virtualKeyV: CGKeyCode = 0x09  // "v"
+    private let virtualKeyC: CGKeyCode = 0x08  // "c"
+    private let virtualKeyLeftArrow: CGKeyCode = 123  // ←
 
     /// Markierung für selbst erzeugte ⌘V-Events, damit die eigenen Hotkey-Monitore
     /// sie ignorieren können ("SHOU").
@@ -76,13 +78,7 @@ final class TextInjector {
         if !restorePending {
             // Erstes Einfügen einer Serie → den ECHTEN Nutzer-Inhalt vollständig sichern
             // (Text, Bild, RTF …). Tiefe Kopie, da Pasteboard-Items flüchtig sind.
-            savedItems = pasteboard.pasteboardItems?.map { item in
-                let copy = NSPasteboardItem()
-                for type in item.types {
-                    if let data = item.data(forType: type) { copy.setData(data, forType: type) }
-                }
-                return copy
-            }
+            savedItems = Self.snapshot(of: pasteboard)
         } else {
             // Serie läuft (schnell hintereinander diktiert): geplante Wiederherstellung
             // abbrechen und den ursprünglichen Snapshot behalten — sonst würde das
@@ -135,13 +131,90 @@ final class TextInjector {
         MarkdownPasteboard.write(markdown, to: .general, extraTypes: [concealedType, transientType])
     }
 
+    /// Tiefe Kopie aller Items der Zwischenablage (Pasteboard-Items sind flüchtig).
+    private static func snapshot(of pasteboard: NSPasteboard) -> [NSPasteboardItem]? {
+        pasteboard.pasteboardItems?.map { item in
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            return copy
+        }
+    }
+
+    /// Kopiert die Markierung der vorderen App mit einem synthetischen ⌘C und
+    /// stellt die Zwischenablage danach wieder her. Wartet höchstens 300 ms auf
+    /// eine neue `changeCount`; ohne Änderung (nichts markiert, App reagiert
+    /// nicht) kommt `nil`.
+    ///
+    /// Läuft gerade eine Wiederherstellung von `paste` (bis 0,41 s nach einem
+    /// Diktat), enthält die Zwischenablage nur den vorläufigen Diktattext. Ein
+    /// eigener Snapshot würde diesen als „Original" sichern und später
+    /// zurückschreiben. Deshalb wartet die Methode, bis die Wiederherstellung
+    /// durch ist (höchstens 0,6 s); sonst gibt sie `nil` zurück.
+    @MainActor
+    func copySelection() async -> String? {
+        var gewartet = 0
+        while restorePending && gewartet < 12 {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            gewartet += 1
+        }
+        if restorePending { return nil }
+
+        let pasteboard = NSPasteboard.general
+        let gesichert = Self.snapshot(of: pasteboard)
+        let zaehlerVorher = pasteboard.changeCount
+
+        postKey(virtualKeyC, flags: .maskCommand)
+
+        var text: String?
+        for _ in 0..<30 {  // 30 × 10 ms = 300 ms
+            try? await Task.sleep(nanoseconds: 10_000_000)
+            if pasteboard.changeCount != zaehlerVorher {
+                text = pasteboard.string(forType: .string)
+                break
+            }
+        }
+        guard pasteboard.changeCount != zaehlerVorher else { return nil }
+
+        pasteboard.clearContents()
+        if let gesichert, !gesichert.isEmpty { pasteboard.writeObjects(gesichert) }
+        return text
+    }
+
+    /// Sendet ⇧← `steps`-mal (markiert so viele Zeichen links vom Cursor). Alle
+    /// Ereignisse gehen in einem Zug raus: Der Ereignisstrom ist geordnet, eine
+    /// Pause dazwischen hat sich als unnötig erwiesen.
+    func selectLeft(_ steps: Int) {
+        guard steps > 0 else { return }
+        for _ in 0..<steps { postKey(virtualKeyLeftArrow, flags: .maskShift) }
+    }
+
+    /// Legt `text` dauerhaft in die Zwischenablage: Klartext, keine
+    /// Concealed-/Transient-Marker, und eine noch geplante Wiederherstellung von
+    /// `paste` wird verworfen, damit sie ihn nicht überschreibt.
+    func copyPersistent(_ text: String) {
+        restoreWorkItem?.cancel()
+        restoreWorkItem = nil
+        savedItems = nil
+        restorePending = false
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+    }
+
     private func postCommandV() {
+        postKey(virtualKeyV, flags: .maskCommand)
+    }
+
+    /// Ein synthetischer Tastendruck, getaggt mit `syntheticEventTag`.
+    private func postKey(_ key: CGKeyCode, flags: CGEventFlags) {
         let source = CGEventSource(stateID: .combinedSessionState)
-        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: virtualKeyV, keyDown: true)
-        keyDown?.flags = .maskCommand
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
+        keyDown?.flags = flags
         keyDown?.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
-        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: virtualKeyV, keyDown: false)
-        keyUp?.flags = .maskCommand
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
+        keyUp?.flags = flags
         keyUp?.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
         keyDown?.post(tap: .cghidEventTap)
         keyUp?.post(tap: .cghidEventTap)

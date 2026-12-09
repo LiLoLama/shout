@@ -333,9 +333,16 @@ final class FileTranscriptionQueue: ObservableObject {
     /// neu. Abschnitte mit einem Sprecher bleiben unverändert. Scheitert eine Spanne
     /// oder kommt kein Text heraus, bleibt der ursprüngliche Abschnitt erhalten.
     private func resplit(_ segments: [TranscriptSegment], ranges: [SpeakerRange],
-                         samples: [Float], commands: Bool) async -> [TranscriptSegment] {
+                         samples: [Float], commands: Bool,
+                         jobID: FileTranscriptionJob.ID) async -> [TranscriptSegment] {
         var result: [TranscriptSegment] = []
-        for segment in segments {
+        for (index, segment) in segments.enumerated() {
+            // Abbrechen soll auch hier sofort greifen: Der Rest bleibt unverändert,
+            // der Aufrufer markiert den Auftrag danach als abgebrochen.
+            if cancelled.contains(jobID) {
+                result.append(contentsOf: segments[index...])
+                return result
+            }
             guard let spans = SpeakerResplit.spans(of: segment, ranges: ranges) else {
                 result.append(segment)
                 continue
@@ -430,7 +437,8 @@ final class FileTranscriptionQueue: ObservableObject {
                 // hinweg: an den Wechseln neu erkennen, bevor zugeordnet wird.
                 if await transcriber.segmentsAreCoarse {
                     collected = await resplit(collected, ranges: ranges,
-                                              samples: allSamples, commands: useCommands)
+                                              samples: allSamples, commands: useCommands,
+                                              jobID: job.id)
                 }
                 collected = SpeakerAssignment.assign(ranges, to: collected)
                 job.segments = collected

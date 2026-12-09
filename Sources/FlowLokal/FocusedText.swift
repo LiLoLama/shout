@@ -43,13 +43,27 @@ enum FocusedText {
 
     // MARK: - Zugriffe
 
+    /// Höchstens so lange wartet eine Abfrage auf die fremde App. Ohne Grenze
+    /// hielte eine hängende App jede Abfrage rund 6 s auf — und C fragt bei
+    /// jedem Druck der Diktiertaste.
+    static let messagingTimeout: Float = 0.5
+
+    /// Über die App vorne statt über das systemweite Element: Nur so lässt sich
+    /// die Wartezeit begrenzen, ohne sie für alle Abfragen von shout. zu ändern
+    /// (am systemweiten Element gälte sie global). shout. selbst wird nie
+    /// gefragt — es müsste auf dem Hauptthread antworten, der gerade wartet.
     private static func focusedElement() -> AXUIElement? {
-        guard AXIsProcessTrusted() else { return nil }
-        let system = AXUIElementCreateSystemWide()
+        guard AXIsProcessTrusted(),
+              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              pid != ProcessInfo.processInfo.processIdentifier else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout)
         var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &ref) == .success,
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &ref) == .success,
               let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
-        return (ref as! AXUIElement)
+        let element = ref as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, messagingTimeout)
+        return element
     }
 
     private static func string(_ element: AXUIElement, _ attribute: String) -> String? {

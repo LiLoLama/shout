@@ -1125,8 +1125,8 @@ final class Loc: ObservableObject {
         // Scratchpad: eigene Transforms
         "Eigene Transforms": "Custom transforms",
         "Noch keine eigenen Transforms.": "No custom transforms yet.",
-        "Erscheinen im Zauberstab und wirken auf die Auswahl oder die ganze Notiz.":
-            "They appear in the magic wand and work on the selection or the whole note.",
+        "Erscheinen in der Umformen-Leiste und im Zauberstab der Notizen.":
+            "They appear in the rewrite bar and in the notes’ magic wand.",
         "Neuer Transform": "New transform",
         "Transform bearbeiten": "Edit transform",
         "Anweisung": "Instruction",
@@ -1153,5 +1153,22 @@ final class Loc: ObservableObject {
         "Nichts zum Umformen markiert": "Nothing selected to rewrite",
         "Sprechen: eigene Anweisung": "Speak: your own instruction",
         "Letzte Anweisung: „%@“": "Last instruction: “%@”",
+
+        // Umformen in jeder App: Steuerung und Einstellungen
+        "Umgeformt – liegt in der Zwischenablage": "Rewritten – it’s on the clipboard",
+        "Umformen aktiv": "Rewrite on",
+        "Text in jeder App mit dem Sprachmodell umschreiben: als Mail, kürzer, als Liste oder nach eigener Anweisung. Aus heißt auch: kein Zauberstab in den Notizen.":
+            "Rewrite text in any app with the language model: as an email, shorter, as a list or by your own instruction. Off also means: no magic wand in notes.",
+        "Umformen-Taste": "Rewrite key",
+        "Text markieren, Taste drücken: An der Pille klappt die Leiste auf. Ohne Markierung wirkt sie auf das letzte Diktat.":
+            "Select text, press the key: the bar opens at the pill. Without a selection it works on the last dictation.",
+        "Taste": "Key",
+        "Gilt in jeder App, solange shout. läuft.": "Works in every app while shout. is running.",
+        "Umformen an der Pille nach dem Diktat": "Rewrite on the pill after dictating",
+        "Nach dem Einfügen zeigt die Pille ein paar Sekunden lang „Umformen“. Ein Klick öffnet die Leiste für dieses Diktat.":
+            "After inserting, the pill shows “Rewrite” for a few seconds. A click opens the bar for this dictation.",
+        "Markierten Text per Diktat umformen": "Rewrite selected text by dictating",
+        "Markieren und diktieren formt den Text um, statt ihn zu ersetzen.":
+            "Selecting text and dictating rewrites it instead of replacing it.",
     ]
 }

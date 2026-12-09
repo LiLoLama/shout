@@ -18,7 +18,7 @@ struct TransformSettingsSection: View {
         ConsolePanel(title: Loc.t("Eigene Transforms")) {
             if store.custom.isEmpty {
                 FieldRow(title: Loc.t("Noch keine eigenen Transforms."),
-                         help: Loc.t("Erscheinen im Zauberstab und wirken auf die Auswahl oder die ganze Notiz.")) {
+                         help: Loc.t("Erscheinen in der Umformen-Leiste und im Zauberstab der Notizen.")) {
                     EmptyView()
                 }
             }

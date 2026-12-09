@@ -449,6 +449,8 @@ targets:
       - path: Sources/FlowLokal/NoteHandoff.swift
       - path: Sources/FlowLokal/NoteTransformRunner.swift
       - path: Sources/FlowLokal/RewriteMenu.swift
+      # Umformen: reine Entscheidungen (Quelle, Wieder-Markieren, Diktat über Markierung).
+      - path: Sources/FlowLokal/RewriteFlow.swift
       - path: Sources/FlowLokal/RewriteBarKeys.swift
       # Umformen-Leiste: Panel und Ansicht, nur AppKit und SwiftUI.
       - path: Sources/FlowLokal/RewriteBar.swift

@@ -66,6 +66,10 @@ final class RecordingIndicator {
     /// Umformen-Leiste richtet sich danach.
     var frameOnScreen: NSRect? { panel?.frame }
 
+    /// Steht gerade „Umformen“ an der Pille? Dann darf das Ende der Verarbeitung
+    /// sie nicht gleich wieder ausblenden.
+    var isOffering: Bool { panel != nil && model.mode == .offer }
+
     init() {
         model.onOffer = { [weak self] in self?.offerTapped() }
         // Bildschirm abgesteckt oder Auflösung geändert: neu setzen. Ohne das

@@ -108,12 +108,20 @@ final class NoteTransformRunner: ObservableObject {
         return task
     }
 
+    /// Merkt eine gesprochene Anweisung als „Zuletzt“ — auch eine, die außerhalb
+    /// der Notizen wirkt (Umformen in einer fremden App).
+    func rememberInstruction(_ raw: String) {
+        let anweisung = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !anweisung.isEmpty else { return }
+        lastInstruction = anweisung
+    }
+
     /// Eine frei formulierte Anweisung (per Sprache oder „Zuletzt: …“). Wird gemerkt.
     @discardableResult
     func runInstruction(_ raw: String, on session: NoteEditorSession) -> Task<Void, Never>? {
         let anweisung = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !anweisung.isEmpty else { return nil }
-        lastInstruction = anweisung
+        rememberInstruction(anweisung)
         return run(instruction: anweisung,
                    working: Loc.f("„%@“ wird angewendet …", Self.short(anweisung)),
                    done: Loc.t("Anweisung angewendet"),

@@ -155,7 +155,7 @@ final class LocalizationNotesTests: XCTestCase {
         // Scratchpad: eigene Transforms
         "Eigene Transforms",
         "Noch keine eigenen Transforms.",
-        "Erscheinen im Zauberstab und wirken auf die Auswahl oder die ganze Notiz.",
+        "Erscheinen in der Umformen-Leiste und im Zauberstab der Notizen.",
         "Neuer Transform",
         "Transform bearbeiten",
         "Anweisung",

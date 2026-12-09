@@ -28,6 +28,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var state: State = .loadingModel {
         didSet {
             updateStatusItem()
+            // Die Leertaste zum Beenden einer Umformen-Anweisung gilt nur während deren Aufnahme.
+            if state != .recording, rewriteSpeakStopActive {
+                rewriteSpeakStopKey.unregister()
+                rewriteSpeakStopActive = false
+                rewriteSpeakStopEndedAt = ProcessInfo.processInfo.systemUptime
+            }
             // Verlässt der Zustand Aufnahme und Verarbeitung (Zustellung, Abbruch, Fehler,
             // verworfene Aufnahme), kommt ein aufgeschobenes „Neu in shout.“ nach. Kurz
             // verzögert: Das Einfügen des Diktats soll vorher im Zielfeld angekommen sein.
@@ -147,6 +153,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let scratchpadMic = ScratchpadMicState()
     private let scratchpadKey = GlobalHotkey()
     private let inboxKey = GlobalHotkey()
+    /// Umformen in jeder App: die Taste (A) öffnet die Leiste unter der Pille.
+    private let rewriteKey = GlobalHotkey()
+    /// Leertaste beendet eine aus der Leiste gestartete Anweisung — angemeldet
+    /// nur, solange diese Aufnahme läuft, sonst landete sie in der fremden App
+    /// und überschriebe die Markierung.
+    private let rewriteSpeakStopKey = GlobalHotkey()
+    private var rewriteSpeakStopActive = false
+    private var rewriteSpeakStopEndedAt: TimeInterval = -.infinity
+    /// Genau eine Instanz für die ganze Laufzeit (mit der einen Leiste).
+    private lazy var rewriteController: RewriteController = {
+        let controller = RewriteController(
+            injector: injector, formatter: formatter, indicator: recIndicator, sounds: sounds, toast: toast,
+            history: history, transforms: transformStore, runner: transformRunner, settings: rewriteSettings)
+        controller.onSpeak = { [weak self] source, bundleID in
+            self?.beginRewriteInstruction(source: source, bundleID: bundleID)
+        }
+        controller.appIsIdle = { [weak self] in
+            guard let self else { return false }
+            return self.state != .recording && self.state != .working
+        }
+        controller.willWriteBack = { [weak self] in self?.correctionWatcher.stop() }
+        controller.keepInClipboard = { [weak self] in self?.keepInClipboard ?? false }
+        return controller
+    }()
     private var scratchpadPress = HotkeyPressClassifier()
     private var scratchpadHoldTimer: Timer?
     private var scratchpadMenuItem: NSMenuItem?
@@ -263,6 +293,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         get { UserDefaults.standard.object(forKey: formattingEnabledKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: formattingEnabledKey); updateFormatterMenu() }
     }
+    /// Stand des Schalters, den der Formatter zuletzt bekommen hat (`setKeepLoaded`).
+    private var formattingWasEnabled: Bool?
+
+    /// Gibt es ein Textmodell? Lokal auf Apple Silicon immer (es lädt bei Bedarf),
+    /// sonst nur über einen eingerichteten Anbieter. „Verfügbar“ heißt nicht „geladen“:
+    /// Ohne Aufbereitung wird das Modell nach Leerlauf entladen.
+    private var textModelConfigured: Bool {
+        Hardware.lokaleModelle || textEngineIsRemote
+    }
+
+    private var textEngineIsRemote: Bool {
+        if case .remote = EngineSelection.decide(for: .text) { return true }
+        return false
+    }
 
     // MARK: - App-Lifecycle
 
@@ -302,7 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         formattingObserver = UserDefaults.standard.publisher(for: \.formattingEnabled)
             .removeDuplicates()
             .sink { [weak self] _ in
-                Task { @MainActor in self?.updateFormatterMenu() }
+                Task { @MainActor in self?.formattingSwitched() }
             }
         // Oberflächensprache umgestellt → Menütexte nachziehen.
         languageObserver = Loc.shared.$language
@@ -320,8 +364,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         installHotkeyMonitors()
         setupScratchpad()
         nurAnbieterAufIntel()
+        setupRewrite()
         loadModel()
-        loadFormatter()
+        startFormatter()
 
         // Automatisches Lernen: erkannte Korrektur → Wörterbuch + Popup mit Rückgängig.
         correctionWatcher.onLearn = { [weak self] wrong, right in
@@ -993,10 +1038,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func updateFormatterMenu() {
         formattingToggleItem?.state = formattingEnabled ? .on : .off
+        updateTransformAvailability()
         // Formatter ist ein actor → Zustand asynchron lesen und dann das Menü setzen.
+        // Ohne Aufbereitung ist das Modell nach Leerlauf entladen — das zeigt der
+        // Menüpunkt als „nicht geladen“, ein Fehler ist es nicht.
         Task {
             let ready = await formatter.isReady
-            self.transformRunner.isAvailable = ready && self.formattingEnabled
             let loading = await formatter.isLoading
             let name = await formatter.activeModelName
             if ready {
@@ -1010,9 +1057,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func toggleFormatting() {
+        // Laden und `setKeepLoaded` übernimmt `formattingSwitched()` über den Beobachter.
         formattingEnabled.toggle()
-        // Falls gerade erst eingeschaltet: laden (load() ist idempotent).
-        if formattingEnabled { loadFormatter() }
+    }
+
+    /// Zauberstab in den Notizen und alle Wege des Umformens hängen am Schalter
+    /// fürs Umformen und daran, dass ein Textmodell eingestellt ist — nicht am
+    /// Schalter der Aufbereitung und nicht daran, ob das Modell gerade geladen ist.
+    private func updateTransformAvailability() {
+        let verfuegbar = rewriteSettings.isEnabled && textModelConfigured
+        if transformRunner.isAvailable != verfuegbar { transformRunner.isAvailable = verfuegbar }
+    }
+
+    /// Beim Start: Mit Aufbereitung wird das Modell geladen und bleibt geladen.
+    /// Ohne lädt ein lokales Modell erst, wenn es jemand braucht (Umformen,
+    /// Protokoll, Stimmprofil), und geht nach Leerlauf wieder aus dem Speicher.
+    /// Bei einem Anbieter gibt es nichts Schweres zu laden.
+    private func startFormatter() {
+        let an = formattingEnabled
+        formattingWasEnabled = an
+        Task { await formatter.setKeepLoaded(an) }
+        if an || textEngineIsRemote {
+            loadFormatter()
+        } else {
+            // Nicht geladen, aber verfügbar: Protokoll-Schalter und -Knopf lädt es bei Bedarf.
+            dashboardModel.formatterReady = textModelConfigured
+            updateFormatterMenu()
+        }
+    }
+
+    /// Schalter der Aufbereitung umgelegt (Menü, Einstellungen, Backup-Import).
+    private func formattingSwitched() {
+        updateFormatterMenu()
+        let an = formattingEnabled
+        guard an != formattingWasEnabled else { return }
+        formattingWasEnabled = an
+        Task { await formatter.setKeepLoaded(an) }
+        // Eingeschaltet: laden (load() ist idempotent).
+        if an { loadFormatter() }
     }
 
     @objc private func quit() {
@@ -1453,6 +1535,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         noteRegistryStorage?.flushAll()    // Seite und Panel, höchstens eine Sekunde alt
         scratchpadKey.unregister()
         inboxKey.unregister()
+        // Die Leiste hält Ziffern, Leertaste, Esc und ↩ systemweit, solange sie offen ist.
+        rewriteController.closeBar()
+        rewriteKey.unregister()
+        rewriteSpeakStopKey.unregister()
         fileQueue.cancelAll()
         meetingTicker?.invalidate()
         meetingTicker = nil
@@ -1711,12 +1797,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
            cg.getIntegerValueField(.eventSourceUserData) == TextInjector.syntheticEventTag {
             return
         }
+        // Getippt: Das letzte Diktat lässt sich nicht mehr sicher wiederfinden,
+        // eine gelesene Markierung steht vielleicht nicht mehr.
+        if event.type == .keyDown, !isOwnShortcut(event) { rewriteController.userActivity() }
         switch event.type {
         case .flagsChanged: handleFlagsChanged(event, local: local)
         case .keyDown: handleKeyDown(event, local: local)
         case .keyUp: handleKeyUp(event)
         default: break
         }
+    }
+
+    /// Tasten von shout. selbst — Diktier-, Notiz-, Eingangs- und Umformen-Taste,
+    /// die Tasten der offenen Leiste, die Leertaste zum Beenden einer Anweisung.
+    /// Sie versetzen in der App davor keinen Cursor. Ob ein Monitor die von Carbon
+    /// verbrauchten Tasten überhaupt sieht, ist dabei egal.
+    private func isOwnShortcut(_ event: NSEvent) -> Bool {
+        if settings.matchesKeyDown(event) { return true }
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let kombi = HotkeyCombo(keyCode: event.keyCode, flags: mods)
+        if ScratchpadSettings.Role.allCases.contains(where: { scratchpadSettings.combo(for: $0) == kombi }) {
+            return true
+        }
+        guard mods.isEmpty else { return false }
+        if rewriteController.barKeysActive {
+            let leiste = RewriteMenu.digitKeyCodes
+                + [RewriteBarKeys.spaceKeyCode, RewriteBarKeys.escapeKeyCode, RewriteBarKeys.enterKeyCode]
+            if leiste.contains(event.keyCode) { return true }
+        }
+        // Die Leertaste, die die Anweisung beendet hat, kann der Monitor erst nach dem Abmelden sehen.
+        let stopTaste = rewriteSpeakStopActive
+            || ProcessInfo.processInfo.systemUptime - rewriteSpeakStopEndedAt < RewriteController.keyGrace
+        return stopTaste && event.keyCode == RewriteBarKeys.spaceKeyCode
     }
 
     private func handleKeyDown(_ event: NSEvent, local: Bool) {
@@ -1850,6 +1962,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Setzt Start/Stopp je nach Modus.
     private func handleTrigger(down: Bool) {
+        // Diktiertaste bei offener Umformen-Leiste: erst die Leiste zu (ihre Tasten
+        // frei), dann wie gewohnt. Mit Markierung und C wird daraus eine Anweisung.
+        if down { rewriteController.closeBar() }
         switch settings.mode {
         case .hold:
             if down, state == .idle { startRecording() }
@@ -1970,6 +2085,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if !scratchpadSettings.isEnabled { scratchpadPanelStorage?.hide() }
         scratchpadSettings.registrationProblems = probleme
         updateScratchpadMenuItem()
+        // Dieselben Anlässe (Aufnahme beginnt/endet, Taste geändert) gelten für die
+        // Umformen-Taste; sie setzt ihren Eintrag in `registrationProblems` neu.
+        applyRewriteHotkey()
     }
 
     private func scratchpadKeyDown() {
@@ -2053,6 +2171,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         stopAndProcess()
     }
 
+    // MARK: - Umformen in jeder App
+
+    private func setupRewrite() {
+        _ = rewriteController
+        rewriteKey.onPress = { [weak self] in
+            guard let self else { return }
+            // Wie bei den Notiz-Tasten: Eine eben von der Modifier-Diktiertaste
+            // gestartete Aufnahme gehörte zu diesem Druck und wird verworfen.
+            self.claimDictationModifierPress()
+            self.rewriteController.openFromKey()
+        }
+        rewriteSpeakStopKey.onPress = { [weak self] in self?.stopRewriteInstruction() }
+        recIndicator.onOffer = { [weak self] in self?.rewriteController.openForRecent() }
+        rewriteSettings.onChange = { [weak self] in
+            self?.applyRewriteHotkey()
+            self?.updateTransformAvailability()
+        }
+        applyRewriteHotkey()
+        updateTransformAvailability()
+        // Ein Klick kann den Cursor versetzen: „letztes Diktat“ gilt dann nicht mehr.
+        // Klicks in shout. selbst (Pille, Leiste) sieht ein globaler Monitor nicht.
+        for maske in [NSEvent.EventTypeMask.leftMouseDown, .rightMouseDown] {
+            if let m = NSEvent.addGlobalMonitorForEvents(matching: maske, handler: { [weak self] _ in
+                self?.rewriteController.userActivity()
+            }) { eventMonitors.append(m) }
+        }
+    }
+
+    /// Meldet die Umformen-Taste neu an: nur wenn sie an ist und gerade keine
+    /// Taste aufgenommen wird. Fällt sie mit einer anderen Taste von shout.
+    /// zusammen — etwa einer schon früher auf ⌃⌥U gelegten Notiz- oder
+    /// Eingangs-Taste —, bleibt sie abgemeldet, und ihre Zeile sagt es.
+    private func applyRewriteHotkey() {
+        rewriteKey.unregister()
+        var problem: String?
+        if rewriteSettings.keyActive, scratchpadSettings.capturing == nil,
+           let kombi = scratchpadSettings.combo(for: .rewrite) {
+            let diktat = (keyCode: settings.keyCode, modifiers: settings.modifiers,
+                          isModifierOnly: settings.isModifierOnly)
+            if let grund = scratchpadSettings.rejection(for: kombi, role: .rewrite, dictationKey: diktat) {
+                problem = grund
+            } else {
+                do {
+                    try rewriteKey.register(kombi)
+                } catch GlobalHotkey.RegistrationError.taken {
+                    problem = Loc.t("Von einer anderen App belegt")
+                } catch {
+                    problem = Loc.t("Konnte nicht angemeldet werden")
+                }
+            }
+        }
+        if scratchpadSettings.registrationProblems[.rewrite] != problem {
+            scratchpadSettings.registrationProblems[.rewrite] = problem
+        }
+    }
+
+    /// „Sprechen“ in der Leiste: nimmt eine eigene Anweisung mit der Pille auf.
+    /// Leertaste, Diktiertaste oder ✓ an der Pille beenden sie.
+    private func beginRewriteInstruction(source: RewriteSource, bundleID: String?) {
+        guard state == .idle else {
+            NSSound.beep()
+            return
+        }
+        startRecording(target: .rewrite(source: source, bundleID: bundleID))
+        guard state == .recording else { return }
+        do {
+            try rewriteSpeakStopKey.register(HotkeyCombo(keyCode: RewriteBarKeys.spaceKeyCode, flags: []))
+            rewriteSpeakStopActive = true
+        } catch {
+            // Dann bleibt es bei Diktiertaste und Pille.
+        }
+    }
+
+    private func stopRewriteInstruction() {
+        guard state == .recording, case .rewrite = dictationTarget else { return }
+        stopAndProcess()
+    }
+
     // MARK: - Scratchpad-Tasten aufnehmen (aus den Einstellungen)
 
     func beginScratchpadCapture(_ rolle: ScratchpadSettings.Role) {
@@ -2113,14 +2309,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             zeigeIntelHinweis()
             return
         }
+        // Ein Umformen schreibt gleich zurück — ein Diktat dazwischen träfe dieselbe Stelle.
+        guard !rewriteController.isApplying else {
+            NSSound.beep()
+            return
+        }
         disarmPill()
+        // Die Leiste hört auf Klicks nur außerhalb von shout. — ein Klick auf die
+        // Pille schlösse sie sonst nicht. Ihre Leertaste gehört jetzt der Aufnahme.
+        rewriteController.closeBar()
         // Ziel-App merken, solange sie noch im Vordergrund ist. Das Panel ist
         // nicht aktivierend — hat es den Fokus, ist die App davor trotzdem vorne.
         let vorne = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let panelIsKey = scratchpadPanelStorage?.isKey == true
+        let activeNote = scratchpadStorage?.active?.id
+        // C: Markierter Text macht das Diktat zur Anweisung. Nur über die
+        // Bedienungshilfen und nur, wenn C überhaupt in Frage kommt — synchron und
+        // ohne ⌘C, ein Diktat ohne Markierung bleibt genau wie bisher.
+        let markierung = RewriteFlow.dictationSelection(
+            active: rewriteSettings.selectionDictationActive && transformRunner.isAvailable,
+            explicitTarget: explizit != nil,
+            panelTakesIt: panelIsKey && activeNote != nil,
+            frontIsSelf: vorne == Bundle.main.bundleIdentifier,
+            query: { FocusedText.selection().map { (text: $0.text, editable: $0.editable) } })
         dictationTarget = explizit ?? DictationTarget.forDictationKey(
-            panelIsKey: scratchpadPanelStorage?.isKey == true,
-            activeNote: scratchpadStorage?.active?.id,
-            frontBundleID: vorne)
+            panelIsKey: panelIsKey,
+            activeNote: activeNote,
+            frontBundleID: vorne,
+            selection: markierung,
+            selectionDictation: markierung != nil)
+        if explizit == nil, case .rewrite = dictationTarget { rewriteController.sourceCaptured() }
         // Aktuelles Mikrofon aus den Einstellungen (Menü oder Dashboard) übernehmen.
         let micUID = UserDefaults.standard.string(forKey: micUIDKey)
         recorder.preferredDeviceUID = (micUID?.isEmpty == false) ? micUID : nil
@@ -2217,7 +2435,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             defer {
                 processingText = nil
                 state = .idle
-                recIndicator.finish()
+                // Bietet die Pille nach dem Einfügen „Umformen“ an, bleibt sie stehen.
+                if !recIndicator.isOffering { recIndicator.finish() }
                 // Wartet ein Beenden auf dieses Diktat, darf es jetzt weiter.
                 dictationProcessingFinished()
             }
@@ -2240,7 +2459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
                 let final = output.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !final.isEmpty else { return }
-                deliver(final, raw: raw, to: ziel, seconds: Double(samples.count) / 16_000.0)
+                await deliver(final, raw: raw, to: ziel, seconds: Double(samples.count) / 16_000.0)
             } catch {
                 sounds.play(.error)
                 NSLog("Verarbeitung fehlgeschlagen: \(error)")
@@ -2253,7 +2472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     ///
     /// Kein Text geht still verloren: Nimmt die Notiz oder der Eingang ihn nicht an,
     /// liegt er in der Zwischenablage, ein Hinweis sagt das, und der Verlauf hat ihn auch.
-    private func deliver(_ final: String, raw: String, to ziel: DictationTarget, seconds: Double) {
+    private func deliver(_ final: String, raw: String, to ziel: DictationTarget, seconds: Double) async {
         switch ziel {
         case .frontApp:
             // Ohne Bedienungshilfen-Freigabe kommt das synthetische ⌘V
@@ -2278,6 +2497,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             history.add(final, raw: raw)
             let words = final.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).count
             stats.record(words: words, seconds: seconds)
+            // B und A ohne Markierung: Das Diktat steht jetzt vor dem Cursor der App,
+            // die gerade vorne ist (beim Start der Aufnahme war es vielleicht eine andere).
+            rewriteController.dictationInserted(
+                final, bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
 
             // Kurz warten, bis das Einfügen im Zielfeld angekommen ist, dann das
             // Feld beobachten, um manuelle Korrekturen automatisch zu lernen.
@@ -2325,9 +2548,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             // Startet sie nicht (Grund steht im Balken), bleibt sie unter „Zuletzt“.
             sounds.play(transformRunner.runInstruction(final, on: session) != nil ? .done : .error)
-        case .rewrite:
-            // Umformen — kommt mit dem RewriteController.
-            break
+        case .rewrite(let source, let bundleID):
+            // Eine Anweisung, kein Diktat: Sie selbst kommt weder in den Verlauf noch
+            // in die Statistik; das Ergebnis des Umformens kommt in den Verlauf.
+            let anweisung = final.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !anweisung.isEmpty else { return }
+            // Wie im Zauberstab: Die gesprochene Anweisung steht danach als „Zuletzt“ bereit.
+            transformRunner.rememberInstruction(anweisung)
+            await rewriteController.apply(instruction: anweisung, source: source, bundleID: bundleID)
         }
     }
 
@@ -2380,5 +2608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
 extension UserDefaults {
     /// KVO-Zugang zum Schlüssel „formattingEnabled“ (Name muss dem Schlüssel entsprechen).
-    @objc dynamic var formattingEnabled: Bool { bool(forKey: "formattingEnabled") }
+    /// Ungesetzt heißt an, wie überall sonst — mit `bool(forKey:)` fiele das erste
+    /// Ausschalten als Duplikat von „ungesetzt = false“ unter den Tisch.
+    @objc dynamic var formattingEnabled: Bool { object(forKey: "formattingEnabled") as? Bool ?? true }
 }

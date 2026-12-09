@@ -37,9 +37,13 @@ func tempoVergleich(modelle: [String]) async throws {
         let laden = Date().timeIntervalSince(start)
 
         func lauf(_ text: String) async throws -> String {
+            // Längengrenze: Qwen 3.5 lief beim längsten Diktat ohne Grenze
+            // endlos weiter. Denkmodus aus, sonst misst man das Nachdenken mit.
             let session = ChatSession(container,
                                       instructions: FormatterPrompt.system(for: nil, termHint: nil),
-                                      generateParameters: GenerateParameters(temperature: 0.2))
+                                      generateParameters: GenerateParameters(maxTokens: max(256, text.count / 2 + 200),
+                                                                             temperature: 0.2),
+                                      additionalContext: ["enable_thinking": false])
             return try await session.respond(to: FormatterPrompt.user(for: text))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }

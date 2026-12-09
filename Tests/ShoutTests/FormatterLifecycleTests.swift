@@ -8,6 +8,17 @@ final class FormatterLifecycleTests: XCTestCase {
         XCTAssertEqual(out, "Neu")
         let n = await stub.prepareCount; XCTAssertEqual(n, 1)
     }
+    func testZuLangerTextLaedtKeinModell() async {
+        let stub = StubTextEngine(answers: ["x"], readyAfterPrepare: true)
+        let f = Formatter(makeEngine: { stub })
+        do {
+            _ = try await f.transform(String(repeating: "a", count: TransformPrompt.maxLength + 1), instruction: "x")
+            XCTFail("hätte werfen müssen")
+        } catch {
+            XCTAssertEqual(error as? TransformError, .tooLong)
+        }
+        let n = await stub.prepareCount; XCTAssertEqual(n, 0)
+    }
     func testZweiGleichzeitigeAufrufeLadenEinmal() async throws {
         let stub = StubTextEngine(answers: ["A", "B"], readyAfterPrepare: true, delay: .milliseconds(50))
         let f = Formatter(makeEngine: { stub })

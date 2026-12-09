@@ -436,10 +436,11 @@ actor Formatter {
     /// `FormattingGuard` — eine abweichende Antwort ist hier gewollt. Ein zweiter
     /// Versuch nur bei vorübergehenden Fehlern, Zeitlimit wie bei der Hintergrundarbeit.
     func transform(_ text: String, instruction: String) async throws -> String {
+        // Vor dem Laden prüfen: Zu langer Text darf kein mehrere GB großes Modell laden.
+        guard text.count <= TransformPrompt.maxLength else { throw TransformError.tooLong }
         await usingModel()
         defer { finishedUsingModel() }
         guard let engine, await engine.isReady else { throw TransformError.noModel }
-        guard text.count <= TransformPrompt.maxLength else { throw TransformError.tooLong }
         let system = TransformPrompt.system(instruction: instruction)
         let user = TransformPrompt.user(for: text)
         let deadline = await backgroundTimeout(engine)

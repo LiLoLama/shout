@@ -30,4 +30,13 @@ final class FormatterLifecycleTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
         let u = await stub.unloadCount; XCTAssertEqual(u, 0)
     }
+    func testReloadWirdNichtSofortWiederEntladen() async throws {
+        let stub = StubTextEngine(answers: ["Neu"], readyAfterPrepare: true,
+                                  prepareDelay: .milliseconds(150))
+        let f = Formatter(config: .init(idleUnloadSeconds: 0.05), makeEngine: { stub })
+        _ = try await f.transform("Alt", instruction: "x")   // Timer läuft an
+        await f.reload()
+        let ready = await f.isReady; XCTAssertTrue(ready)
+        let u = await stub.unloadCount; XCTAssertEqual(u, 0)
+    }
 }

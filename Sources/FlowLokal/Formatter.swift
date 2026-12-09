@@ -110,6 +110,14 @@ actor Formatter {
 
     private func enqueue(reset: Bool, ifNeeded: Bool = false,
                          onProgress: (@Sendable (Double) -> Void)?) async {
+        // Ein ausdrückliches load/reload zählt als Nutzung: Der Leerlauf-Timer
+        // darf währenddessen nicht entladen (sonst fiele ein frisch gewechseltes
+        // Modell gleich wieder weg), und danach läuft er neu an.
+        if !ifNeeded {
+            activeCalls += 1
+            idleTask?.cancel()
+        }
+        defer { if !ifNeeded { finishedUsingModel() } }
         let previous = loadChain
         let task = Task { [self] in
             await previous?.value            // strikt nach der vorherigen Operation

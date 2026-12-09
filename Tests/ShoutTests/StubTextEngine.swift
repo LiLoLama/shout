@@ -36,6 +36,8 @@ actor StubTextEngine: TextEngine {
     private(set) var unloadCount = 0
     /// Erst `prepare` macht die Attrappe bereit (wie das echte Modell).
     private let readyAfterPrepare: Bool
+    /// Künstliche Dauer von `prepare` — für Tests mit langsamem Laden.
+    private let prepareDelay: Duration?
 
     init(answers: [String?] = [],
          fallback: String? = nil,
@@ -45,7 +47,9 @@ actor StubTextEngine: TextEngine {
          chunkMinLength: Int = 1000,
          callTimeout: TimeInterval? = nil,
          readyAfterPrepare: Bool = false,
-         delay: Duration? = nil) {
+         delay: Duration? = nil,
+         prepareDelay: Duration? = nil) {
+        self.prepareDelay = prepareDelay
         self.readyAfterPrepare = readyAfterPrepare
         self.answers = answers
         self.fallback = fallback
@@ -59,6 +63,7 @@ actor StubTextEngine: TextEngine {
 
     func prepare(reset: Bool, onProgress: (@Sendable (Double) -> Void)?) async {
         prepareCount += 1
+        if let prepareDelay { try? await Task.sleep(for: prepareDelay) }
         if readyAfterPrepare { isReady = true }
         onProgress?(1)
     }

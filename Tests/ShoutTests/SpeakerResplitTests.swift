@@ -33,4 +33,8 @@ final class SpeakerResplitTests: XCTestCase {
     func testKeineBereicheImAbschnittLiefertNil() {
         XCTAssertNil(SpeakerResplit.spans(of: seg(0, 30), ranges: [r(0, 40, 50)]))
     }
+    func testVerschachtelterSprecherErzeugtKeineNegativeSpanne() {
+        XCTAssertEqual(SpeakerResplit.spans(of: seg(0, 30), ranges: [r(0, 0, 20), r(1, 5, 12), r(2, 12, 30)]),
+                       [TimeSpan(start: 0, end: 12.5), TimeSpan(start: 12.5, end: 30)])
+    }
 }

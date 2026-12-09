@@ -52,12 +52,18 @@ enum SpeakerResplit {
         guard turns.count > 1 else { return nil }
 
         // 6. Grenze in der Mitte zwischen zwei Bereichen (Lücke oder Überlappung).
+        //    Verschachtelte Bereiche (B liegt ganz in A) könnten die Grenzen rückwärts
+        //    laufen lassen — deshalb nie vor die vorige Grenze und nie hinter das Ende.
         var boundaries: [Double] = [segment.start]
         for i in 0..<(turns.count - 1) {
-            boundaries.append((turns[i].end + turns[i + 1].start) / 2)
+            let middle = (turns[i].end + turns[i + 1].start) / 2
+            boundaries.append(min(max(middle, boundaries[i]), segment.end))
         }
         boundaries.append(segment.end)
-        return (0..<(boundaries.count - 1)).map { TimeSpan(start: boundaries[$0], end: boundaries[$0 + 1]) }
+        let spans = (0..<(boundaries.count - 1))
+            .map { TimeSpan(start: boundaries[$0], end: boundaries[$0 + 1]) }
+            .filter { $0.end - $0.start > 0 }
+        return spans.count > 1 ? spans : nil
     }
 
     private static func mergingNeighbours(_ turns: [SpeakerRange]) -> [SpeakerRange] {

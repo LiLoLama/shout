@@ -254,7 +254,9 @@ final class RecordingIndicator {
         case .recording:
             // Mehr Platz als die Kapsel braucht: Der Schein am Rand soll
             // nicht an der Fensterkante abgeschnitten werden.
-            return model.liveCaption && !model.vertical ? NSSize(width: 324, height: 64)
+            return model.liveCaption && !model.vertical
+                ? NSSize(width: RecordingPill.liveShell.width + 2 * RecordingPill.glowMargin,
+                         height: RecordingPill.liveShell.height + 2 * RecordingPill.glowMargin)
                                                         : NSSize(width: 150, height: 34)
         case .processing: return NSSize(width: 84, height: 28)
         case .offer:      return NSSize(width: 110, height: 30)
@@ -508,6 +510,12 @@ private struct RecordingPill: View {
     private let minH: CGFloat = 2
     private let maxH: CGFloat = 20
 
+    /// Kapsel mit Live-Text: so schmal wie möglich, breit genug für drei Wörter.
+    static let liveShell = CGSize(width: 232, height: 36)
+    /// Luft rings um die Kapsel, damit der Schein weich ausläuft, statt an der
+    /// Fensterkante als Rechteck abzubrechen. Gut das Dreifache seines Radius.
+    static let glowMargin: CGFloat = 14
+
     /// Live-Text gibt es nur waagerecht: senkrecht passt kein Wort hinein.
     private var liveLayout: Bool {
         model.liveCaption && model.mode == .recording && !model.vertical
@@ -534,6 +542,9 @@ private struct RecordingPill: View {
         .overlay { micButton }
         .overlay { offerButton }
         .scaleEffect(bodyScale)
+        // Auch in einer Ecke bleibt Abstand zur Fensterkante — sonst schnitte
+        // sie dort den Schein ab.
+        .padding(liveLayout ? Self.glowMargin : 0)
         // Der Körper folgt dem Zustand: Anlauf (Stauchen), dann Dehnen mit
         // leichtem Überschwingen. Reduzierte Bewegung bekommt dieselbe Abfolge
         // ohne Federn — die Zustände bleiben unterscheidbar, es wippt nur nichts.
@@ -554,7 +565,7 @@ private struct RecordingPill: View {
         switch model.mode {
         case .idle:       base = CGSize(width: 40, height: 26)
         case .armed:      base = CGSize(width: 26, height: 26)
-        case .recording:  base = liveLayout ? CGSize(width: 292, height: 38)
+        case .recording:  base = liveLayout ? Self.liveShell
                                             : CGSize(width: 111, height: 34)
         case .processing: base = CGSize(width: 84, height: 28)
         case .offer:      base = CGSize(width: 104, height: 28)
@@ -576,9 +587,9 @@ private struct RecordingPill: View {
         if liveLayout {
             let l = glowLevel
             Capsule()
-                .strokeBorder(Color.shoutLive.opacity(0.35 + 0.65 * l), lineWidth: 1.4 + 0.6 * l)
-                .shadow(color: Color.shoutLive.opacity(0.25 + 0.6 * l), radius: 2 + 9 * l)
-                .shadow(color: Color.shoutLive.opacity(0.35 * l), radius: 14 * l)
+                .strokeBorder(Color.shoutLive.opacity(0.32 + 0.6 * l), lineWidth: 1.2 + 0.5 * l)
+                // Dezent: kleiner Radius, der innerhalb von `glowMargin` ausläuft.
+                .shadow(color: Color.shoutLive.opacity(0.15 + 0.35 * l), radius: 1.5 + 2.5 * l)
                 .animation(.easeOut(duration: 0.12), value: model.level)
                 .transition(.opacity)
         } else {
@@ -763,31 +774,40 @@ private struct LiveWordsView: View {
                     .fixedSize()
                     .transition(.opacity)
             } else {
-                HStack(spacing: 4.5) {
-                    ForEach(Array(words.enumerated()), id: \.element.id) { index, word in
-                        Text(word.text)
-                            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.primary)
-                            .opacity(index == words.count - 1 ? 1 : 0.5)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .transition(reduced ? .opacity
-                                        : .asymmetric(insertion: .move(edge: .trailing)
-                                                                .combined(with: .opacity),
-                                                      removal: .opacity))
-                    }
+                ViewThatFits(in: .horizontal) {
+                    // Passt die Reihe, steht sie mittig.
+                    wordRow.fixedSize()
+                    // Zu lang: rechtsbündig, damit das neueste Wort ganz zu
+                    // sehen bleibt; links läuft die Reihe weich aus.
+                    Color.clear.overlay(alignment: .trailing) { wordRow }
                 }
-                .fixedSize()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
-                                     .init(color: .black, location: 0.12),
-                                     .init(color: .black, location: 0.88),
-                                     .init(color: .clear, location: 1)],
+                                     .init(color: .black, location: 0.14),
+                                     .init(color: .black, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
         .clipped()
         .animation(reduced ? .easeOut(duration: 0.15)
                            : .spring(response: 0.32, dampingFraction: 0.84), value: words)
+    }
+
+    private var wordRow: some View {
+        HStack(spacing: 4.5) {
+            ForEach(Array(words.enumerated()), id: \.element.id) { index, word in
+                Text(word.text)
+                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .opacity(index == words.count - 1 ? 1 : 0.5)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .transition(reduced ? .opacity
+                                : .asymmetric(insertion: .move(edge: .trailing)
+                                                        .combined(with: .opacity),
+                                              removal: .opacity))
+            }
+        }
+        .fixedSize()
     }
 }

@@ -35,6 +35,10 @@ protocol SpeechEngine: Actor {
     /// Stellen wechseln.
     var segmentsAreCoarse: Bool { get }
 
+    /// Schnell genug, um schon während der Aufnahme mitzulesen? Dann zeigt die
+    /// Pille die zuletzt gesprochenen Wörter (Live-Text).
+    var supportsLiveText: Bool { get }
+
     /// Lädt bzw. verbindet. `reset` erzwingt einen Neuaufbau (Modellwechsel zur
     /// Laufzeit). Wirft, damit der Aufrufer den Status korrekt setzen und
     /// gegebenenfalls zurückrollen kann — so war es schon vor der Extraktion.
@@ -54,4 +58,6 @@ protocol SpeechEngine: Actor {
 extension SpeechEngine {
     /// Die meisten Erkenner liefern feine Abschnitte.
     var segmentsAreCoarse: Bool { false }
+    /// Live-Text kann bisher nur Transcribe 2 Nano: unter 0,1 s für 30 s Audio.
+    var supportsLiveText: Bool { false }
 }

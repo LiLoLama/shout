@@ -38,6 +38,8 @@ actor CohereSpeechEngine: SpeechEngine {
 
     /// Transcribe 2 teilt nur an festen Fenstern, nicht an Satzgrenzen.
     var segmentsAreCoarse: Bool { true }
+    /// Nur Nano ist schnell genug, um zweimal je Sekunde mitzulesen.
+    var supportsLiveText: Bool { model == .nano }
 
     private var checkpoint: CohereAsrConfig.Model {
         switch model {

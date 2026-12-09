@@ -38,6 +38,10 @@ final class RecordingIndicator {
         /// „Bewegung reduzieren" in den Systemeinstellungen — dann ohne Federn,
         /// ohne Puls, nur mit klaren kurzen Übergängen.
         @Published var motionReduced = false
+        /// Zeigt die Aufnahme die zuletzt gesprochenen Wörter? Dann ist die
+        /// Kapsel breiter und trägt rechts neben den Balken den Live-Text.
+        @Published var liveCaption = false
+        @Published var words: [LiveWord] = []
 
         /// Läuft gerade etwas von sich aus? Nur dann braucht die Pille einen
         /// Taktgeber; im Ruhezustand und bei Aufnahme genügen die Datenänderungen.
@@ -179,6 +183,19 @@ final class RecordingIndicator {
         }
     }
 
+    /// Live-Text für die nächste Aufnahme ein- oder ausschalten. Vor `show()`
+    /// aufrufen, damit die Kapsel gleich in der richtigen Breite entsteht.
+    func setLiveCaption(_ on: Bool) {
+        model.liveCaption = on
+        model.words = []
+    }
+
+    /// Die zuletzt gesprochenen Wörter.
+    func updateWords(_ words: [LiveWord]) {
+        guard model.liveCaption else { return }
+        model.words = words
+    }
+
     /// Neuen Pegel (0…1) einspeisen — geglättet.
     func updateLevel(_ level: Float) {
         model.level = model.level * 0.5 + level * 0.5
@@ -234,7 +251,9 @@ final class RecordingIndicator {
         switch mode {
         case .idle:       return NSSize(width: 46, height: 30)
         case .armed:      return NSSize(width: 34, height: 30)
-        case .recording:  return NSSize(width: 150, height: 34)
+        case .recording:
+            return model.liveCaption && !model.vertical ? NSSize(width: 300, height: 40)
+                                                        : NSSize(width: 150, height: 34)
         case .processing: return NSSize(width: 84, height: 28)
         case .offer:      return NSSize(width: 110, height: 30)
         }
@@ -487,11 +506,27 @@ private struct RecordingPill: View {
     private let minH: CGFloat = 2
     private let maxH: CGFloat = 20
 
+    /// Live-Text gibt es nur waagerecht: senkrecht passt kein Wort hinein.
+    private var liveLayout: Bool {
+        model.liveCaption && model.mode == .recording && !model.vertical
+    }
+
     var body: some View {
-        Stack(vertical: model.vertical, spacing: 2.5) {
-            ForEach(weights.indices, id: \.self) { i in bar(i) }
+        HStack(spacing: 0) {
+            Stack(vertical: model.vertical, spacing: 2.5) {
+                ForEach(weights.indices, id: \.self) { i in bar(i) }
+            }
+            .background { if liveLayout { glow } }
+            if liveLayout {
+                LiveWordsView(words: model.words, reduced: model.motionReduced)
+                    .frame(width: 166, height: 22)
+                    .padding(.leading, 12)
+                    .transition(.opacity.animation(.easeOut(duration: 0.14).delay(liveTextDelay)))
+            }
         }
-        .frame(width: shell.width, height: shell.height)
+        .padding(.leading, liveLayout ? 38 : 0)
+        .frame(width: shell.width, height: shell.height,
+               alignment: liveLayout ? .leading : .center)
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.09)))
         .overlay(alignment: model.vertical ? .top : .leading) { cancelButton }
@@ -519,11 +554,24 @@ private struct RecordingPill: View {
         switch model.mode {
         case .idle:       base = CGSize(width: 40, height: 26)
         case .armed:      base = CGSize(width: 26, height: 26)
-        case .recording:  base = CGSize(width: 111, height: 34)
+        case .recording:  base = liveLayout ? CGSize(width: 292, height: 38)
+                                            : CGSize(width: 111, height: 34)
         case .processing: base = CGSize(width: 84, height: 28)
         case .offer:      base = CGSize(width: 104, height: 28)
         }
         return model.vertical && model.mode != .offer ? CGSize(width: base.height, height: base.width) : base
+    }
+
+    /// Der Text kommt erst, wenn die Kapsel sich gedehnt hat.
+    private var liveTextDelay: Double { model.motionReduced ? 0 : 0.16 }
+
+    /// Weicher Schein hinter den Balken, der mit der Lautstärke atmet.
+    private var glow: some View {
+        Capsule()
+            .fill(Color.shoutLive.opacity(0.16 + 0.34 * Double(min(1, model.level * 1.4))))
+            .frame(width: 50, height: 26)
+            .blur(radius: 11)
+            .animation(.easeOut(duration: 0.12), value: model.level)
     }
 
     /// Anlauf und Abgang. Beide bleiben unter 1, damit die Kapsel nie über den
@@ -684,5 +732,49 @@ private struct OnlyWhileRecording: ViewModifier {
             .allowsHitTesting(on)
             .animation(on ? .easeOut(duration: 0.16).delay(0.18)
                           : .easeOut(duration: 0.11), value: mode)
+    }
+}
+
+/// Die zuletzt gesprochenen Wörter, rechtsbündig. Das neueste steht voll da,
+/// die älteren treten zurück und laufen links weich aus.
+private struct LiveWordsView: View {
+    let words: [LiveWord]
+    let reduced: Bool
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            if words.isEmpty {
+                Text(Loc.t("Ich höre zu …"))
+                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .transition(.opacity)
+            } else {
+                HStack(spacing: 4.5) {
+                    ForEach(Array(words.enumerated()), id: \.element.id) { index, word in
+                        Text(word.text)
+                            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.primary)
+                            .opacity(index == words.count - 1 ? 1 : 0.5)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .transition(reduced ? .opacity
+                                        : .asymmetric(insertion: .move(edge: .trailing)
+                                                                .combined(with: .opacity),
+                                                      removal: .opacity))
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
+                                     .init(color: .black, location: 0.24),
+                                     .init(color: .black, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+        .clipped()
+        .animation(reduced ? .easeOut(duration: 0.15)
+                           : .spring(response: 0.32, dampingFraction: 0.84), value: words)
     }
 }

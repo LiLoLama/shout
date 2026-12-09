@@ -59,6 +59,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private let correctionWatcher = CorrectionWatcher()
     private let toast = LearnedToast()
     private let recIndicator = RecordingIndicator()
+    /// Liest während der Aufnahme mit und füllt die Pille mit den letzten Wörtern.
+    private let liveCaption = LiveCaption()
+
+    /// Live-Text in der Pille: eingeschaltet und nur mit Transcribe 2 Nano auf
+    /// diesem Gerät — alle anderen Erkenner sind dafür zu langsam oder kosten
+    /// je Durchgang eine Anfrage.
+    private var liveTextWanted: Bool {
+        (UserDefaults.standard.object(forKey: "pill.liveText") as? Bool ?? true)
+            && Hardware.lokaleModelle
+            && EngineSelection.decide(for: .audio) == .local
+            && UserDefaults.standard.string(forKey: "asrModel") == CohereModel.nano.rawValue
+    }
     private let sounds = SoundCues()
 
     // MARK: - Notizen und Scratchpad
@@ -2335,7 +2347,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         do {
             try recorder.start()
             state = .recording
+            let live = liveTextWanted
+            recIndicator.setLiveCaption(live)
             recIndicator.show()
+            if live {
+                liveCaption.start(recorder: recorder, transcriber: transcriber) { [weak self] words in
+                    self?.recIndicator.updateWords(words)
+                }
+            }
             if case .scratchpad = dictationTarget { scratchpadMic.isRecording = true }
             sounds.play(.start)
         } catch {
@@ -2369,6 +2388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Wie `cancelRecording()`, aber ohne Ton: für eine Aufnahme, die nur
     /// Sekundenbruchteile lief und nie gemeint war (siehe `claimDictationModifierPress()`).
     private func discardRecordingSilently() {
+        liveCaption.stop()
         _ = recorder.stop()
         scratchpadMic.isRecording = false
         state = .idle
@@ -2417,6 +2437,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Bricht eine laufende Aufnahme ab: Samples verwerfen, nichts transkribieren.
     private func cancelRecording() {
+        liveCaption.stop()
         _ = recorder.stop()      // Aufnahme beenden, Samples verwerfen
         scratchpadMic.isRecording = false
         state = .idle
@@ -2426,6 +2447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func stopAndProcess() {
         scratchpadMic.isRecording = false
+        liveCaption.stop()
         let samples = recorder.stop()
         // Pille bleibt sichtbar und wechselt in die „Verarbeiten"-Animation,
         // bis der fertige Text eingefügt ist.

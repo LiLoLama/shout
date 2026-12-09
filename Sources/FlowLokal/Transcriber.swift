@@ -114,6 +114,14 @@ actor Transcriber {
         get async { await engine?.segmentsAreCoarse ?? false }
     }
 
+    /// Erkennt einen kurzen Ausschnitt der laufenden Aufnahme für den Live-Text.
+    /// `nil`, wenn die Erkennung dafür zu langsam ist oder scheitert — ohne
+    /// Rückfall auf einen Anbieter und ohne Wachhund: Es geht nur um eine Vorschau.
+    func transcribeLive(_ samples: [Float]) async -> String? {
+        guard let engine, await engine.isReady, await engine.supportsLiveText else { return nil }
+        return try? await engine.transcribe(samples: samples, language: language).text
+    }
+
     /// Wie `transcribe`, liefert aber die Abschnitte mit Zeitmarken — Grundlage für
     /// Untertitel bei der Datei-Transkription.
     ///

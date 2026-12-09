@@ -24,6 +24,7 @@ struct SettingsView: View {
     @AppStorage("pillCustom") private var pillCustom = false
     /// Fixiert: Die Pille lässt sich nicht mehr aus Versehen verschieben.
     @AppStorage("pillLocked") private var pillLocked = false
+    @AppStorage("pill.liveText") private var pillLiveText = true
     @AppStorage("pillOrientation") private var pillOrientation = "auto"
     @AppStorage("preferredMicUID") private var micUID = ""
     @State private var devices: [AudioDevices.Device] = []
@@ -105,6 +106,11 @@ struct SettingsView: View {
                     FieldRow(title: Loc.t("Pille fixieren"),
                              help: Loc.t("Verhindert das Verschieben mit der Maus. Praktisch, wenn sie einmal richtig sitzt — ein Klick daneben rückt sie dann nicht mehr weg.")) {
                         Toggle("", isOn: $pillLocked).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                    }
+                    ConsoleDivider()
+                    FieldRow(title: Loc.t("Live-Text in der Pille"),
+                             help: Loc.t("Zeigt beim Diktieren die zuletzt gesprochenen Wörter. Nur mit Transcribe 2 Nano, das schnell genug mitliest.")) {
+                        Toggle("", isOn: $pillLiveText).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
                     }
                     ConsoleDivider()
                     FieldRow(title: Loc.t("Ausrichtung der Pille"),

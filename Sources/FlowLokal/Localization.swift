@@ -583,6 +583,8 @@ final class Loc: ObservableObject {
         "Tippe zum Diktieren": "Tap to dictate",
         "Bereit": "Ready",
         "Ich höre zu …": "Listening…",
+        "Live-Text in der Pille": "Live text in the pill",
+        "Zeigt beim Diktieren die zuletzt gesprochenen Wörter. Nur mit Transcribe 2 Nano, das schnell genug mitliest.": "Shows your most recent words while you dictate. Only with Transcribe 2 Nano, which is fast enough to follow along.",
         "Problem": "Problem",
         // „Aufnahme starten" steht schon im Abschnitt „Aufnahme-Pille".
         "Aufnahme stoppen": "Stop recording",

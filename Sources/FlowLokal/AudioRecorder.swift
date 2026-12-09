@@ -104,6 +104,15 @@ final class AudioRecorder {
         try engine.start()
     }
 
+    /// Die letzten `seconds` der laufenden Aufnahme, ohne sie zu beenden — für
+    /// den Live-Text in der Pille.
+    func recentSamples(seconds: Double) -> [Float] {
+        lock.lock()
+        defer { lock.unlock() }
+        let count = min(samples.count, Int(seconds * targetSampleRate))
+        return Array(samples.suffix(count))
+    }
+
     /// Beendet die Aufnahme und gibt die gesammelten 16-kHz-Samples zurück.
     @discardableResult
     func stop() -> [Float] {

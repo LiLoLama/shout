@@ -252,7 +252,9 @@ final class RecordingIndicator {
         case .idle:       return NSSize(width: 46, height: 30)
         case .armed:      return NSSize(width: 34, height: 30)
         case .recording:
-            return model.liveCaption && !model.vertical ? NSSize(width: 300, height: 40)
+            // Mehr Platz als die Kapsel braucht: Der Schein am Rand soll
+            // nicht an der Fensterkante abgeschnitten werden.
+            return model.liveCaption && !model.vertical ? NSSize(width: 324, height: 64)
                                                         : NSSize(width: 150, height: 34)
         case .processing: return NSSize(width: 84, height: 28)
         case .offer:      return NSSize(width: 110, height: 30)
@@ -512,23 +514,21 @@ private struct RecordingPill: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        ZStack {
+            // Mit Live-Text trägt der Rand den Pegel, die Balken treten ab.
             Stack(vertical: model.vertical, spacing: 2.5) {
                 ForEach(weights.indices, id: \.self) { i in bar(i) }
             }
-            .background { if liveLayout { glow } }
+            .opacity(liveLayout ? 0 : 1)
             if liveLayout {
                 LiveWordsView(words: model.words, reduced: model.motionReduced)
-                    .frame(width: 166, height: 22)
-                    .padding(.leading, 12)
+                    .frame(width: shell.width - 76, height: 22)
                     .transition(.opacity.animation(.easeOut(duration: 0.14).delay(liveTextDelay)))
             }
         }
-        .padding(.leading, liveLayout ? 38 : 0)
-        .frame(width: shell.width, height: shell.height,
-               alignment: liveLayout ? .leading : .center)
+        .frame(width: shell.width, height: shell.height)
         .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.09)))
+        .overlay { rim }
         .overlay(alignment: model.vertical ? .top : .leading) { cancelButton }
         .overlay(alignment: model.vertical ? .bottom : .trailing) { submitButton }
         .overlay { micButton }
@@ -565,13 +565,25 @@ private struct RecordingPill: View {
     /// Der Text kommt erst, wenn die Kapsel sich gedehnt hat.
     private var liveTextDelay: Double { model.motionReduced ? 0 : 0.16 }
 
-    /// Weicher Schein hinter den Balken, der mit der Lautstärke atmet.
-    private var glow: some View {
-        Capsule()
-            .fill(Color.shoutLive.opacity(0.16 + 0.34 * Double(min(1, model.level * 1.4))))
-            .frame(width: 50, height: 26)
-            .blur(radius: 11)
-            .animation(.easeOut(duration: 0.12), value: model.level)
+    /// Pegel 0…1, etwas angehoben: Sprechen soll den Rand deutlich zum
+    /// Leuchten bringen, nicht erst Schreien.
+    private var glowLevel: Double { Double(min(1, model.level * 1.6)) }
+
+    /// Der Rand der Kapsel. Mit Live-Text leuchtet er orange und atmet mit der
+    /// Lautstärke: in Stille ein ruhiger, schwacher Ring, beim Sprechen ein
+    /// heller Saum mit weichem Schein nach außen.
+    @ViewBuilder private var rim: some View {
+        if liveLayout {
+            let l = glowLevel
+            Capsule()
+                .strokeBorder(Color.shoutLive.opacity(0.35 + 0.65 * l), lineWidth: 1.4 + 0.6 * l)
+                .shadow(color: Color.shoutLive.opacity(0.25 + 0.6 * l), radius: 2 + 9 * l)
+                .shadow(color: Color.shoutLive.opacity(0.35 * l), radius: 14 * l)
+                .animation(.easeOut(duration: 0.12), value: model.level)
+                .transition(.opacity)
+        } else {
+            Capsule().strokeBorder(Color.white.opacity(0.09))
+        }
     }
 
     /// Anlauf und Abgang. Beide bleiben unter 1, damit die Kapsel nie über den
@@ -735,14 +747,14 @@ private struct OnlyWhileRecording: ViewModifier {
     }
 }
 
-/// Die zuletzt gesprochenen Wörter, rechtsbündig. Das neueste steht voll da,
-/// die älteren treten zurück und laufen links weich aus.
+/// Die zuletzt gesprochenen Wörter, mittig. Das neueste steht voll da, die
+/// älteren treten zurück; zu lange Reihen laufen an den Seiten weich aus.
 private struct LiveWordsView: View {
     let words: [LiveWord]
     let reduced: Bool
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        ZStack {
             if words.isEmpty {
                 Text(Loc.t("Ich höre zu …"))
                     .font(.system(size: 12.5, weight: .medium, design: .rounded))
@@ -768,10 +780,11 @@ private struct LiveWordsView: View {
                 .fixedSize()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
-                                     .init(color: .black, location: 0.24),
-                                     .init(color: .black, location: 1)],
+                                     .init(color: .black, location: 0.12),
+                                     .init(color: .black, location: 0.88),
+                                     .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
         .clipped()
         .animation(reduced ? .easeOut(duration: 0.15)

@@ -16,7 +16,9 @@ let package = Package(
         // damit beide Stacks im selben Binary koexistieren. AutoTokenizer ist hier vorhanden;
         // HubClient kommt aus dem eigenständigen swift-huggingface.
         .package(url: "https://github.com/huggingface/swift-transformers", "1.1.6" ..< "1.2.0"),
-        .package(url: "https://github.com/huggingface/swift-huggingface", from: "0.9.0")
+        .package(url: "https://github.com/huggingface/swift-huggingface", from: "0.9.0"),
+        // Cohere Transcribe 2 / 2 Nano als Core-ML-Modelle (ab 0.18.6).
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.6")
     ],
     targets: [
         .executableTarget(
@@ -27,7 +29,8 @@ let package = Package(
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
                 .product(name: "MLXHuggingFace", package: "mlx-swift-lm"),
                 .product(name: "Tokenizers", package: "swift-transformers"),
-                .product(name: "HuggingFace", package: "swift-huggingface")
+                .product(name: "HuggingFace", package: "swift-huggingface"),
+                .product(name: "FluidAudio", package: "FluidAudio")
             ],
             path: "Sources/FlowLokal"
         )

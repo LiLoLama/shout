@@ -278,7 +278,7 @@ struct ModelsView: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.165)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
 
-            Text(Loc.t("Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Whisper-Modellen oben."))
+            Text(Loc.t("Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Modellen oben."))
                 .font(.system(size: 11)).foregroundStyle(Color(white: 0.42))
                 .fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
         }

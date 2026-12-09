@@ -55,6 +55,11 @@ packages:
   huggingface:
     url: https://github.com/huggingface/swift-huggingface
     from: 0.9.0
+  # Cohere Transcribe 2 / 2 Nano als Core-ML-Modelle (CohereSpeechEngine).
+  # Erst ab 0.18.6 kennt die CoherePipeline die 2.0-Modelle.
+  fluidaudio:
+    url: https://github.com/FluidInference/FluidAudio.git
+    from: 0.18.6
   # Auto-Update für die macOS-App (Appcast + EdDSA-signierte Updates).
   sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -113,8 +118,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.inthezone.flowlokal
         # Datei-/Produktname ohne Punkt (sonst "shout..app"); Anzeigename mit Punkt.
         PRODUCT_NAME: "shout"
-        MARKETING_VERSION: "1.14.3"
-        CURRENT_PROJECT_VERSION: "43"
+        MARKETING_VERSION: "1.15.0"
+        CURRENT_PROJECT_VERSION: "44"
         # Selbstsigniertes Zertifikat → stabile Code-Identität → Accessibility-Freigabe
         # bleibt über alle Rebuilds erhalten (kein ad-hoc "-" mehr).
         CODE_SIGN_IDENTITY: "Flow Lokal Self-Signed"
@@ -142,6 +147,8 @@ targets:
         product: HuggingFace
       - package: mlxcore
         product: MLX
+      - package: fluidaudio
+        product: FluidAudio
       - package: sparkle
         product: Sparkle
 
@@ -177,6 +184,9 @@ targets:
           - LocalTextEngine.swift
           - SpeechEngine.swift
           - LocalSpeechEngine.swift
+          # Cohere Transcribe 2 Nano (Core ML über FluidAudio).
+          - CohereSpeechEngine.swift
+          - CohereTranscript.swift
           - EngineFactory.swift
           # Anbieter-Anbindung (OpenAI-kompatibel).
           - RemoteProvider.swift
@@ -281,6 +291,8 @@ targets:
         product: HuggingFace
       - package: mlxcore
         product: MLX
+      - package: fluidaudio
+        product: FluidAudio
       # Tastatur-Erweiterung in die App einbetten.
       - target: ShoutKeyboard
         embed: true
@@ -360,6 +372,7 @@ targets:
       - path: Sources/FlowLokal/Formatter.swift
       - path: Sources/FlowLokal/SpeechEngine.swift
       - path: Sources/FlowLokal/Transcriber.swift
+      - path: Sources/FlowLokal/CohereTranscript.swift
       - path: Sources/FlowLokal/RemoteProvider.swift
       - path: Sources/FlowLokal/ProviderKeychain.swift
       - path: Sources/FlowLokal/RemoteTextEngine.swift

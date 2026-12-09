@@ -6,6 +6,15 @@ dem Update im Fenster „Neu in shout.“), optional `video: <name>` (Animation 
 `Resources/Explainers/<name>.html`), dann `### Deutsch` und `### English`.
 Innerhalb der Sprachblöcke keine `###`-Überschriften — **fett** statt dessen.
 
+## 1.15.0 — 2026-12-08
+zeigen: nein
+
+### Deutsch
+**Neu: Cohere Transcribe 2 als Spracherkennung auf deinem Gerät.** Unter **Modelle → Transkription** stehen jetzt **Transcribe 2** (~4 GB, ab 16 GB Arbeitsspeicher) und **Transcribe 2 Nano** (~0,5 GB) neben Whisper zur Wahl, am iPhone Transcribe 2 Nano. Beide erfinden in Stille nichts und treffen Fachwörter und zusammengesetzte Wörter deutlich öfter als Whisper. Füllwörter wie „ähm“ und Stottern lassen sie von selbst weg. Wie Whisper laufen sie nach dem einmaligen Laden komplett offline. Whisper bleibt der Standard; wer ein Modell gewählt hat, behält es.
+
+### English
+**New: Cohere Transcribe 2 for on-device speech recognition.** Under **Models → Transcription** you can now choose **Transcribe 2** (~4 GB, 16 GB of memory or more) and **Transcribe 2 Nano** (~0.5 GB) alongside Whisper; on iPhone, Transcribe 2 Nano. Neither invents text in silence, and both get technical terms and compound words right much more often than Whisper. They leave out fillers like “um” and stutters on their own. Like Whisper, they run fully offline once downloaded. Whisper stays the default; if you have picked a model, you keep it.
+
 ## 1.14.3 — 2026-11-26
 zeigen: nein
 

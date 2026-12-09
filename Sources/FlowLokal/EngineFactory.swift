@@ -50,7 +50,7 @@ enum EngineFactory {
     @Sendable static func speech() -> any SpeechEngine {
         switch EngineSelection.decide(for: .audio) {
         case .local:
-            return LocalSpeechEngine()
+            return localSpeech(allowDownload: true)
         case .remote(let config, let template):
             let anbieter = template.name
             let modell = config.model
@@ -74,6 +74,16 @@ enum EngineFactory {
         guard case .remote = EngineSelection.decide(for: .audio) else { return nil }
         // Auf Intel gibt es kein lokales Modell, auf das man ausweichen könnte.
         guard Hardware.lokaleModelle else { return nil }
-        return LocalSpeechEngine(allowDownload: false)
+        return localSpeech(allowDownload: false)
+    }
+
+    /// Der lokale Erkenner für das gewählte Modell: WhisperKit oder
+    /// Transcribe 2. Die Art steht am Katalogeintrag (`ModelCatalog.Kind`).
+    private static func localSpeech(allowDownload: Bool) -> any SpeechEngine {
+        let id = UserDefaults.standard.string(forKey: "asrModel") ?? ModelCatalog.defaultASR
+        if ModelCatalog.asrKind(id) == .cohere, let cohere = CohereModel(rawValue: id) {
+            return CohereSpeechEngine(model: cohere, allowDownload: allowDownload)
+        }
+        return LocalSpeechEngine(allowDownload: allowDownload)
     }
 }

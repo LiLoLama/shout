@@ -52,11 +52,27 @@ enum Hardware {
 /// Die Kataloge sind plattformspezifisch: iPhones haben 4–8 GB RAM und harte
 /// Jetsam-Limits — dort gelten kleinere Modelle und konservativere Empfehlungen.
 enum ModelCatalog {
+    /// Welche Engine ein Erkennungsmodell ausführt. Steht am Katalogeintrag,
+    /// damit `EngineFactory` nicht am Muster der ID raten muss.
+    enum Kind: Hashable {
+        /// WhisperKit (`LocalSpeechEngine`).
+        case whisper
+        /// Cohere Transcribe 2 über FluidAudio (`CohereSpeechEngine`).
+        case cohere
+    }
+
     struct Option: Identifiable, Hashable {
         let id: String       // Modell-Identifier (WhisperKit- bzw. MLX-ID)
         let name: String
         let note: String
         let minRAMGB: Int
+        var kind: Kind = .whisper
+    }
+
+    /// Engine für eine Erkennungs-ID. Unbekannte IDs (Altlasten in den
+    /// Einstellungen) bleiben bei WhisperKit — so wie bisher.
+    static func asrKind(_ id: String) -> Kind {
+        asr.first { $0.id == id }?.kind ?? .whisper
     }
 
     #if os(iOS)
@@ -73,6 +89,10 @@ enum ModelCatalog {
         .init(id: "small", name: "Whisper Small", note: "~500 MB · schnell & solide", minRAMGB: 4),
         .init(id: "large-v3-v20240930_626MB", name: "Whisper Turbo (kompakt)", note: "~600 MB · sehr genau, etwas langsamer", minRAMGB: 6),
         .init(id: "large-v3-v20240930_turbo", name: "Whisper Turbo", note: "~1,5 GB · maximale Genauigkeit", minRAMGB: 8),
+        // Nur Nano: Das volle Transcribe 2 braucht im Betrieb ~4 GB und läge
+        // auf jedem iPhone über der Jetsam-Grenze.
+        .init(id: CohereModel.nano.rawValue, name: "Transcribe 2 Nano",
+              note: "~0,5 GB · schnell, erfindet in Stille nichts", minRAMGB: 6, kind: .cohere),
     ]
 
     static let formatting: [Option] = [
@@ -101,6 +121,10 @@ enum ModelCatalog {
         .init(id: "large-v3-v20240930_626MB", name: "Whisper Turbo (kompakt)", note: "~600 MB · schnell", minRAMGB: 8),
         .init(id: "large-v3-v20240930_turbo", name: "Whisper Turbo", note: "~1,5 GB · schnell & sehr genau", minRAMGB: 16),
         .init(id: "large-v3", name: "Whisper Large v3", note: "~3 GB · maximale Genauigkeit, langsamer", minRAMGB: 16),
+        .init(id: CohereModel.nano.rawValue, name: "Transcribe 2 Nano",
+              note: "~0,5 GB · sehr schnell, erfindet in Stille nichts", minRAMGB: 8, kind: .cohere),
+        .init(id: CohereModel.full.rawValue, name: "Transcribe 2",
+              note: "~4 GB · genaueste Erkennung, auch bei Fachwörtern", minRAMGB: 16, kind: .cohere),
     ]
 
     static let formatting: [Option] = [

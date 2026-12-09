@@ -452,13 +452,15 @@ final class Loc: ObservableObject {
         "Keine Modelle gefunden.": "No models found.",
         "Aktuell beliebt": "Popular right now",
         "Größe unbekannt": "Size unknown",
-        "Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Whisper-Modellen oben.":
-            "Live from the Hugging Face library “mlx-community” (instruct models, 4-bit). Size estimated — for cleanup; transcription stays with the vetted Whisper models above.",
+        "Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Modellen oben.":
+            "Live from the Hugging Face library “mlx-community” (instruct models, 4-bit). Size estimated — for cleanup; transcription stays with the vetted models above.",
 
         // Modell-Beschreibungen (macOS-Katalog)
         "~600 MB · schnell": "~600 MB · fast",
         "~1,5 GB · schnell & sehr genau": "~1.5 GB · fast & very accurate",
         "~3 GB · maximale Genauigkeit, langsamer": "~3 GB · maximum accuracy, slower",
+        "~0,5 GB · sehr schnell, erfindet in Stille nichts": "~0.5 GB · very fast, invents nothing in silence",
+        "~4 GB · genaueste Erkennung, auch bei Fachwörtern": "~4 GB · most accurate, even with technical terms",
         "~2 GB · sehr schnell": "~2 GB · very fast",
         "~5 GB · guter Standard": "~5 GB · a good default",
         "~5,5 GB · mehr Qualität": "~5.5 GB · more quality",
@@ -761,6 +763,7 @@ final class Loc: ObservableObject {
         "~500 MB · schnell & solide": "~500 MB · fast & solid",
         "~600 MB · sehr genau, etwas langsamer": "~600 MB · very accurate, a bit slower",
         "~1,5 GB · maximale Genauigkeit": "~1.5 GB · maximum accuracy",
+        "~0,5 GB · schnell, erfindet in Stille nichts": "~0.5 GB · fast, invents nothing in silence",
         "~0,7 GB · am schnellsten": "~0.7 GB · fastest",
         "~1 GB · besser im Deutschen": "~1 GB · better at German",
         "~2 GB · beste Qualität, etwas langsamer": "~2 GB · best quality, a bit slower",

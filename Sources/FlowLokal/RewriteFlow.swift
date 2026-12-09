@@ -1,5 +1,15 @@
 import Foundation
 
+/// Was die Bedienungshilfen über die Markierung der App vorne melden.
+enum AXSelectionRead: Equatable {
+    /// Es ist Text markiert.
+    case selected(text: String, editable: Bool)
+    /// Die App meldet ihre Markierung, und es ist nichts (oder nur Leerraum) markiert.
+    case noSelection
+    /// Die App meldet es nicht: kein fokussiertes Element, Attribut fehlt, Fehler.
+    case unsupported
+}
+
 /// Die reinen Entscheidungen von „Umformen in jeder App“, ohne AppKit, damit
 /// sie testbar bleiben. Was die Bedienungshilfen oder ⌘C liefern, kommt als
 /// Closure herein und wird nur gerufen, wenn es wirklich gebraucht wird.
@@ -12,19 +22,22 @@ enum RewriteFlow {
     ///    niemand getippt oder geklickt, also kann nichts markiert worden sein.
     ///    Dann kein ⌘C: Editoren wie VS Code kopieren ohne Markierung die ganze
     ///    Zeile, und das Warten auf die Zwischenablage kostete bis zu 0,3 s.
-    /// 3. Sonst ⌘C (die App meldet ihre Markierung nicht). Dort lässt sich
-    ///    nicht prüfen, ob sie änderbar ist; sie gilt als änderbar.
+    /// 3. Sonst ⌘C — aber nur, wenn die App ihre Markierung gar nicht meldet.
+    ///    Meldet sie „nichts markiert“, gilt das; ⌘C holte sonst die ganze
+    ///    Zeile. Kopiertes lässt sich nicht auf Änderbarkeit prüfen; es gilt
+    ///    als änderbar.
     @MainActor
-    static func source(axSelection: (text: String, editable: Bool)?,
+    static func source(axSelection: AXSelectionRead,
                        copy: () async -> String?,
                        recent: RecentDictation?, now: TimeInterval,
                        frontBundleID: String?) async -> RewriteSource? {
-        if let ax = axSelection, hasText(ax.text) {
-            return .selection(text: ax.text, editable: ax.editable)
+        if case .selected(let text, let editable) = axSelection, hasText(text) {
+            return .selection(text: text, editable: editable)
         }
         if let recent, recent.isValid(now: now, frontBundleID: frontBundleID), hasText(recent.text) {
             return .recentDictation(text: recent.text)
         }
+        guard case .unsupported = axSelection else { return nil }
         if let kopiert = await copy(), hasText(kopiert) {
             return .selection(text: kopiert, editable: true)
         }

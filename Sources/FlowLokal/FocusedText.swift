@@ -16,12 +16,23 @@ enum FocusedText {
     /// markiert ist oder die App es nicht meldet.
     @MainActor
     static func selection() -> Selection? {
-        guard let element = focusedElement() else { return nil }
-        guard let text = string(element, kAXSelectedTextAttribute),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if case .selected(let text, let editable) = read() { return Selection(text: text, editable: editable) }
+        return nil
+    }
+
+    /// Wie `selection()`, unterscheidet aber „die App meldet: nichts markiert“
+    /// (`.noSelection`) von „die App meldet es gar nicht“ (`.unsupported`:
+    /// kein fokussiertes Element, Attribut fehlt oder Fehler). Nur im zweiten
+    /// Fall darf A auf ⌘C ausweichen — VS Code & Co. kopieren ohne Markierung
+    /// die ganze Zeile.
+    @MainActor
+    static func read() -> AXSelectionRead {
+        guard let element = focusedElement() else { return .unsupported }
+        guard let text = string(element, kAXSelectedTextAttribute) else { return .unsupported }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .noSelection }
         let editable = isSettable(element, kAXValueAttribute)
             || isSettable(element, kAXSelectedTextAttribute)
-        return Selection(text: text, editable: editable)
+        return .selected(text: text, editable: editable)
     }
 
     /// Markiert `text` direkt vor dem Cursor. `false`, wenn das nicht geht
@@ -48,14 +59,30 @@ enum FocusedText {
     /// jedem Druck der Diktiertaste.
     static let messagingTimeout: Float = 0.5
 
-    /// Über die App vorne statt über das systemweite Element: Nur so lässt sich
-    /// die Wartezeit begrenzen, ohne sie für alle Abfragen von shout. zu ändern
-    /// (am systemweiten Element gälte sie global). shout. selbst wird nie
-    /// gefragt — es müsste auf dem Hauptthread antworten, der gerade wartet.
+    /// Über die App vorne statt über das fokussierte Element des systemweiten
+    /// Elements: Nur so lässt sich die Wartezeit begrenzen, ohne sie für alle
+    /// Abfragen von shout. zu ändern (am systemweiten Element gälte sie
+    /// global). shout. selbst wird nie gefragt — es müsste auf dem Hauptthread
+    /// antworten, der gerade wartet.
+    ///
+    /// Vorher der Abgleich mit der App, die laut System den Tastaturfokus hat:
+    /// Ein nicht aktivierendes Panel (Raycast, Alfred, Spotlight, 1Password)
+    /// hat den Fokus, ohne vorne zu sein. Dann gehört eine Markierung der App
+    /// dahinter nicht zu dem, was der Nutzer gerade tut — also nichts.
+    /// Die fokussierte App beantwortet der Fenster-Server, nicht die App selbst;
+    /// das systemweite Element behält darum seine Standard-Wartezeit.
     private static func focusedElement() -> AXUIElement? {
         guard AXIsProcessTrusted(),
-              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              pid != ProcessInfo.processInfo.processIdentifier else { return nil }
+              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
+        let eigene = ProcessInfo.processInfo.processIdentifier
+        guard pid != eigene else { return nil }
+        var fokusRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),
+                                            kAXFocusedApplicationAttribute as CFString, &fokusRef) == .success,
+              let fokusRef, CFGetTypeID(fokusRef) == AXUIElementGetTypeID() else { return nil }
+        var fokusPid: pid_t = 0
+        guard AXUIElementGetPid(fokusRef as! AXUIElement, &fokusPid) == .success,
+              fokusPid == pid, fokusPid != eigene else { return nil }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, messagingTimeout)
         var ref: CFTypeRef?

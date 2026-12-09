@@ -25,6 +25,8 @@ final class RewriteBar {
     var onClose: () -> Void = {}
 
     private(set) var isOpen = false
+    /// Die Tasten, die die Leiste zuletzt angemeldet hat (siehe `RewriteBarKeys.keyCodes`).
+    var keyCodes: Set<UInt16> { keys.keyCodes }
 
     private let keys: RewriteBarKeys
     private let model = RewriteBarModel()
@@ -42,8 +44,8 @@ final class RewriteBar {
     private var generation = 0
 
     /// Ohne Einträge („Nichts zum Umformen markiert“) ist die Leiste nur ein
-    /// Hinweis und geht nach dieser Zeit von selbst wieder zu — die Ziffern
-    /// sollen nicht länger als nötig bei shout. hängen.
+    /// Hinweis und geht nach dieser Zeit von selbst wieder zu — auch Esc soll
+    /// nicht länger als nötig bei shout. hängen.
     static let hintDuration: TimeInterval = 3
 
     init(keys: RewriteBarKeys? = nil) {
@@ -96,13 +98,19 @@ final class RewriteBar {
         panel.setFrame(placement.frame, display: true)
 
         scheduleAutoClose()
-        guard !wasOpen else { return }
+        // Ohne Ziel nur Esc: Ein versehentlicher Druck der Umformen-Taste soll
+        // nicht drei Sekunden lang das Tippen in der App davor verschlucken.
+        // Wechselt eine offene Leiste den Inhalt, wechselt auch der Satz.
+        guard !wasOpen else {
+            keys.activate(escapeOnly: !model.hasTarget)
+            return
+        }
 
         isOpen = true
         generation += 1
         let round = generation
         panel.orderFrontRegardless()
-        keys.activate()
+        keys.activate(escapeOnly: !model.hasTarget)
         installWatchers(round: round)
 
         // Das Aufklappen erst im nächsten Durchlauf anstoßen, sonst fallen

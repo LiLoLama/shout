@@ -52,6 +52,19 @@ final class RewriteBarTests: XCTestCase {
         XCTAssertEqual(angemeldet, 0)
     }
 
+    func testLeereLeisteDannMitZielWechseltDieTasten() {
+        let (bar, keys) = leiste()
+        bar.show(items: [], header: RewriteBar.Header.nothing, below: nil)
+        XCTAssertEqual(angemeldet, 1)
+        bar.show(items: items, header: "Letztes Diktat", below: nil)
+        XCTAssertEqual(angemeldet, 22)
+        XCTAssertFalse(keys.isEscapeOnly)
+        bar.show(items: [], header: RewriteBar.Header.nothing, below: nil)
+        XCTAssertEqual(angemeldet, 1)
+        bar.close()
+        XCTAssertEqual(angemeldet, 0)
+    }
+
     func testZifferWaehltEintragUndSchliesst() {
         let (bar, keys) = leiste()
         var gewaehlt: RewriteMenuItem?
@@ -108,6 +121,9 @@ final class RewriteBarTests: XCTestCase {
         handler[RewriteBarKeys.spaceKeyCode]?()
         XCTAssertFalse(gesprochen)
         XCTAssertTrue(bar.isOpen)
+        // Nur Esc ist angemeldet: Ziffern, Leertaste und ↩ bleiben der App davor.
+        XCTAssertEqual(angemeldet, 1)
+        XCTAssertEqual(bar.keyCodes, [RewriteBarKeys.escapeKeyCode])
         handler[RewriteBarKeys.escapeKeyCode]?()
         XCTAssertFalse(bar.isOpen)
         XCTAssertEqual(angemeldet, 0)

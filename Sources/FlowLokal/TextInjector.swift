@@ -143,9 +143,9 @@ final class TextInjector {
     }
 
     /// Kopiert die Markierung der vorderen App mit einem synthetischen ⌘C und
-    /// stellt die Zwischenablage danach wieder her. Wartet höchstens 300 ms auf
-    /// eine neue `changeCount`; ohne Änderung (nichts markiert, App reagiert
-    /// nicht) kommt `nil`.
+    /// stellt die Zwischenablage danach wieder her. Wartet insgesamt höchstens
+    /// 300 ms auf eine neue `changeCount` und darauf, dass sie zur Ruhe kommt;
+    /// ohne Änderung (nichts markiert, App reagiert nicht) kommt `nil`.
     ///
     /// Läuft gerade eine Wiederherstellung von `paste` (bis 0,41 s nach einem
     /// Diktat), enthält die Zwischenablage nur den vorläufigen Diktattext. Ein
@@ -167,15 +167,30 @@ final class TextInjector {
 
         postKey(virtualKeyC, flags: .maskCommand)
 
-        var text: String?
-        for _ in 0..<30 {  // 30 × 10 ms = 300 ms
+        // Höchstens 30 × 10 ms = 300 ms insgesamt — für das erste Hochzählen
+        // und das Zur-Ruhe-Kommen zusammen.
+        let schritte = 30
+        var schritt = 0
+        while schritt < schritte, pasteboard.changeCount == zaehlerVorher {
             try? await Task.sleep(nanoseconds: 10_000_000)
-            if pasteboard.changeCount != zaehlerVorher {
-                text = pasteboard.string(forType: .string)
-                break
-            }
+            schritt += 1
         }
         guard pasteboard.changeCount != zaehlerVorher else { return nil }
+
+        // Manche Apps schreiben in mehreren Schritten (erst leeren, dann die
+        // Typen nacheinander). Erst lesen, wenn der Zähler 30 ms lang still
+        // steht und Text da ist — sonst fehlte der Text, oder ein später
+        // Schreibschritt landete nach dem Wiederherstellen und überschriebe
+        // die Zwischenablage des Nutzers.
+        var zaehler = pasteboard.changeCount
+        var ruhig = 0
+        while schritt < schritte, !(ruhig >= 3 && pasteboard.string(forType: .string) != nil) {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+            schritt += 1
+            let jetzt = pasteboard.changeCount
+            if jetzt == zaehler { ruhig += 1 } else { zaehler = jetzt; ruhig = 0 }
+        }
+        let text = pasteboard.string(forType: .string)
 
         pasteboard.clearContents()
         if let gesichert, !gesichert.isEmpty { pasteboard.writeObjects(gesichert) }

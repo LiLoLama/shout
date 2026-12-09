@@ -42,4 +42,7 @@ enum RewriteMenu {
 
     /// keyCode der Zifferntasten 1–9 (US-Belegung).
     static let digitKeyCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+
+    /// keyCode der Ziffern 1–9 auf dem Ziffernblock — dieselben Einträge wie oben.
+    static let keypadDigitKeyCodes: [UInt16] = [83, 84, 85, 86, 87, 88, 89, 91, 92]
 }

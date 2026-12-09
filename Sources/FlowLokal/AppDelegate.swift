@@ -1821,11 +1821,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return true
         }
         guard mods.isEmpty else { return false }
-        if rewriteController.barKeysActive {
-            let leiste = RewriteMenu.digitKeyCodes
-                + [RewriteBarKeys.spaceKeyCode, RewriteBarKeys.escapeKeyCode, RewriteBarKeys.enterKeyCode]
-            if leiste.contains(event.keyCode) { return true }
-        }
+        if rewriteController.isBarKey(event.keyCode) { return true }
         // Die Leertaste, die die Anweisung beendet hat, kann der Monitor erst nach dem Abmelden sehen.
         let stopTaste = rewriteSpeakStopActive
             || ProcessInfo.processInfo.systemUptime - rewriteSpeakStopEndedAt < RewriteController.keyGrace
@@ -2324,22 +2320,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let vorne = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let panelIsKey = scratchpadPanelStorage?.isKey == true
         let activeNote = scratchpadStorage?.active?.id
-        // C: Markierter Text macht das Diktat zur Anweisung. Nur über die
-        // Bedienungshilfen und nur, wenn C überhaupt in Frage kommt — synchron und
-        // ohne ⌘C, ein Diktat ohne Markierung bleibt genau wie bisher.
-        let markierung = RewriteFlow.dictationSelection(
-            active: rewriteSettings.selectionDictationActive && transformRunner.isAvailable,
-            explicitTarget: explizit != nil,
-            panelTakesIt: panelIsKey && activeNote != nil,
-            frontIsSelf: vorne == Bundle.main.bundleIdentifier,
-            query: { FocusedText.selection().map { (text: $0.text, editable: $0.editable) } })
+        // Die Markierung für C kommt erst nach dem Start dazu (siehe unten).
         dictationTarget = explizit ?? DictationTarget.forDictationKey(
             panelIsKey: panelIsKey,
             activeNote: activeNote,
-            frontBundleID: vorne,
-            selection: markierung,
-            selectionDictation: markierung != nil)
-        if explizit == nil, case .rewrite = dictationTarget { rewriteController.sourceCaptured() }
+            frontBundleID: vorne)
         // Aktuelles Mikrofon aus den Einstellungen (Menü oder Dashboard) übernehmen.
         let micUID = UserDefaults.standard.string(forKey: micUIDKey)
         recorder.preferredDeviceUID = (micUID?.isEmpty == false) ? micUID : nil
@@ -2356,6 +2341,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         } catch {
             sounds.play(.error)
             NSLog("Aufnahme-Start fehlgeschlagen: \(error)")
+            return
+        }
+        // C: Markierter Text macht das Diktat zur Anweisung. Erst jetzt, da die
+        // Aufnahme läuft: Das Ziel zählt erst beim Stoppen, und eine langsame
+        // oder hängende App darf den Start nie verzögern. Alles synchron auf dem
+        // Hauptthread — kein Stopp kann vor dem Setzen des Ziels laufen. Nur über
+        // die Bedienungshilfen und nur, wenn C überhaupt in Frage kommt — ohne
+        // ⌘C, ein Diktat ohne Markierung bleibt genau wie bisher.
+        let markierung = RewriteFlow.dictationSelection(
+            active: rewriteSettings.selectionDictationActive && transformRunner.isAvailable,
+            explicitTarget: explizit != nil,
+            panelTakesIt: panelIsKey && activeNote != nil,
+            frontIsSelf: vorne == Bundle.main.bundleIdentifier,
+            query: { FocusedText.selection().map { (text: $0.text, editable: $0.editable) } })
+        if let markierung {
+            dictationTarget = DictationTarget.forDictationKey(
+                panelIsKey: panelIsKey,
+                activeNote: activeNote,
+                frontBundleID: vorne,
+                selection: markierung,
+                selectionDictation: true)
+            if case .rewrite = dictationTarget { rewriteController.sourceCaptured() }
         }
     }
 

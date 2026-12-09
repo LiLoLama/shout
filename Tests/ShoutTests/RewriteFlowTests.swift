@@ -8,7 +8,7 @@ final class RewriteFlowTests: XCTestCase {
 
     func testMarkierungUeberBedienungshilfenGehtVorUndKopiertNicht() async {
         var kopiert = 0
-        let quelle = await RewriteFlow.source(axSelection: (text: "markiert", editable: false),
+        let quelle = await RewriteFlow.source(axSelection: .selected(text: "markiert", editable: false),
                                               copy: { kopiert += 1; return "anders" },
                                               recent: frisch, now: 110, frontBundleID: "com.a")
         XCTAssertEqual(quelle, .selection(text: "markiert", editable: false))
@@ -17,7 +17,7 @@ final class RewriteFlowTests: XCTestCase {
 
     func testGueltigesLetztesDiktatOhneKopieren() async {
         var kopiert = 0
-        let quelle = await RewriteFlow.source(axSelection: nil,
+        let quelle = await RewriteFlow.source(axSelection: .unsupported,
                                               copy: { kopiert += 1; return "ganze Zeile" },
                                               recent: frisch, now: 110, frontBundleID: "com.a")
         XCTAssertEqual(quelle, .recentDictation(text: "Hallo Welt"))
@@ -26,7 +26,7 @@ final class RewriteFlowTests: XCTestCase {
 
     func testOhneMeldungDerAppKommtKopieAlsAenderbareMarkierung() async {
         var kopiert = 0
-        let quelle = await RewriteFlow.source(axSelection: nil,
+        let quelle = await RewriteFlow.source(axSelection: .unsupported,
                                               copy: { kopiert += 1; return "aus Slack" },
                                               recent: nil, now: 110, frontBundleID: "com.a")
         XCTAssertEqual(quelle, .selection(text: "aus Slack", editable: true))
@@ -34,13 +34,13 @@ final class RewriteFlowTests: XCTestCase {
     }
 
     func testAbgelaufenesDiktatFaelltAufKopieZurueck() async {
-        let quelle = await RewriteFlow.source(axSelection: nil, copy: { "kopiert" },
+        let quelle = await RewriteFlow.source(axSelection: .unsupported, copy: { "kopiert" },
                                               recent: frisch, now: 200, frontBundleID: "com.a")
         XCTAssertEqual(quelle, .selection(text: "kopiert", editable: true))
     }
 
     func testDiktatInAndererAppZaehltNicht() async {
-        let quelle = await RewriteFlow.source(axSelection: nil, copy: { nil },
+        let quelle = await RewriteFlow.source(axSelection: .unsupported, copy: { nil },
                                               recent: frisch, now: 110, frontBundleID: "com.b")
         XCTAssertNil(quelle)
     }
@@ -48,15 +48,36 @@ final class RewriteFlowTests: XCTestCase {
     func testNachTippenUndOhneKopieNichts() async {
         var r = frisch
         r.invalidate()
-        let quelle = await RewriteFlow.source(axSelection: nil, copy: { nil },
+        let quelle = await RewriteFlow.source(axSelection: .unsupported, copy: { nil },
                                               recent: r, now: 110, frontBundleID: "com.a")
         XCTAssertNil(quelle)
     }
 
     func testNurLeerraumZaehltNicht() async {
-        let quelle = await RewriteFlow.source(axSelection: (text: " \n", editable: true), copy: { "  " },
+        let quelle = await RewriteFlow.source(axSelection: .selected(text: " \n", editable: true), copy: { "  " },
                                               recent: nil, now: 0, frontBundleID: nil)
         XCTAssertNil(quelle)
+        let kopiert = await RewriteFlow.source(axSelection: .unsupported, copy: { "  " },
+                                               recent: nil, now: 0, frontBundleID: nil)
+        XCTAssertNil(kopiert)
+    }
+
+    func testMeldetDieAppNichtsMarkiertKeinKopieren() async {
+        var kopiert = 0
+        let quelle = await RewriteFlow.source(axSelection: .noSelection,
+                                              copy: { kopiert += 1; return "ganze Zeile" },
+                                              recent: nil, now: 110, frontBundleID: "com.a")
+        XCTAssertNil(quelle)
+        XCTAssertEqual(kopiert, 0)
+    }
+
+    func testNichtsMarkiertNimmtDasLetzteDiktat() async {
+        var kopiert = 0
+        let quelle = await RewriteFlow.source(axSelection: .noSelection,
+                                              copy: { kopiert += 1; return "ganze Zeile" },
+                                              recent: frisch, now: 110, frontBundleID: "com.a")
+        XCTAssertEqual(quelle, .recentDictation(text: "Hallo Welt"))
+        XCTAssertEqual(kopiert, 0)
     }
 
     // MARK: - Wieder markieren

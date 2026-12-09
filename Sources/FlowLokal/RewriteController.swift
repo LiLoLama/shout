@@ -19,6 +19,11 @@ final class RewriteController {
     /// Augenblick nach dem Schließen: Sieht ein Tastatur-Monitor die Taste, die
     /// sie geschlossen hat, erst danach, zählt sie sonst als Tippen.
     var barKeysActive: Bool { bar.isOpen || Self.now() - barClosedAt < Self.keyGrace }
+    /// Gehört diese Taste gerade der Leiste? Die leere Leiste meldet nur Esc
+    /// an — Ziffern, die dann in der App davor landen, sind echtes Tippen.
+    func isBarKey(_ keyCode: UInt16) -> Bool {
+        barKeysActive && bar.keyCodes.contains(keyCode)
+    }
     /// So lange gilt eine eben verbrauchte eigene Taste noch als eigene.
     static let keyGrace: TimeInterval = 0.5
 
@@ -100,7 +105,7 @@ final class RewriteController {
             return
         }
         let vorne = Self.frontBundleID()
-        let markierung = FocusedText.selection().map { (text: $0.text, editable: $0.editable) }
+        let markierung = FocusedText.read()
         opening = true
         Task { [weak self] in
             guard let self else { return }

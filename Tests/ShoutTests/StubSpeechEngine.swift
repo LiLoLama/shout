@@ -8,6 +8,7 @@ actor StubSpeechEngine: SpeechEngine {
 
     private(set) var isReady: Bool
     let displayName: String
+    let segmentsAreCoarse: Bool
 
     /// Die Sprache, mit der der Router zuletzt gerufen hat — `nil` ist ein
     /// gültiger Wert („automatisch"), deshalb doppelt verpackt.
@@ -19,7 +20,9 @@ actor StubSpeechEngine: SpeechEngine {
 
     init(result: SpeechResult? = SpeechResult(text: "", segments: []),
          isReady: Bool = true,
-         displayName: String = "Attrappe") {
+         displayName: String = "Attrappe",
+         coarse: Bool = false) {
+        self.segmentsAreCoarse = coarse
         self.result = result
         self.isReady = isReady
         self.displayName = displayName

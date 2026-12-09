@@ -29,6 +29,12 @@ protocol SpeechEngine: Actor {
     /// Für die Oberfläche, z. B. „Whisper Turbo" oder „whisper-large-v3 · Groq".
     var displayName: String { get }
 
+    /// Liefert die Erkennung nur grobe Abschnitte (z. B. 30-Sekunden-Fenster)
+    /// statt satzgenauer? Dann kann die Datei-Transkription sie an
+    /// Sprecherwechseln neu erkennen, damit die Sprecher an den richtigen
+    /// Stellen wechseln.
+    var segmentsAreCoarse: Bool { get }
+
     /// Lädt bzw. verbindet. `reset` erzwingt einen Neuaufbau (Modellwechsel zur
     /// Laufzeit). Wirft, damit der Aufrufer den Status korrekt setzen und
     /// gegebenenfalls zurückrollen kann — so war es schon vor der Extraktion.
@@ -43,4 +49,9 @@ protocol SpeechEngine: Actor {
 
     /// `language`: ISO-Kürzel, oder `nil` für automatische Erkennung.
     func transcribe(samples: [Float], language: String?) async throws -> SpeechResult
+}
+
+extension SpeechEngine {
+    /// Die meisten Erkenner liefern feine Abschnitte.
+    var segmentsAreCoarse: Bool { false }
 }

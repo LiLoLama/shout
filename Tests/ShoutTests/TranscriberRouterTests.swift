@@ -26,6 +26,20 @@ final class TranscriberRouterTests: XCTestCase {
         [Float](repeating: 0, count: Int(seconds * 16_000))
     }
 
+    func testGrobeAbschnitteWerdenGemeldet() async throws {
+        let t = Transcriber(makeEngine: { StubSpeechEngine(coarse: true) })
+        try await t.load()
+        let grob = await t.segmentsAreCoarse
+        XCTAssertTrue(grob)
+    }
+
+    func testStandardSindFeineAbschnitte() async throws {
+        let t = Transcriber(makeEngine: { StubSpeechEngine() })
+        try await t.load()
+        let grob = await t.segmentsAreCoarse
+        XCTAssertFalse(grob)
+    }
+
     override func setUp() {
         super.setUp()
         UserDefaults.standard.removeObject(forKey: "transcriptionLanguage")

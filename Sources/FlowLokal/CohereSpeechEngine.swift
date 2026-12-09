@@ -36,6 +36,9 @@ actor CohereSpeechEngine: SpeechEngine {
     var isReady: Bool { loaded != nil }
     var displayName: String { ModelCatalog.asrName(model.rawValue) }
 
+    /// Transcribe 2 teilt nur an festen Fenstern, nicht an Satzgrenzen.
+    var segmentsAreCoarse: Bool { true }
+
     private var checkpoint: CohereAsrConfig.Model {
         switch model {
         case .nano: return .transcribe2Nano

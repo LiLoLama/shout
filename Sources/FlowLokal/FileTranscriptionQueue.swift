@@ -316,6 +316,51 @@ final class FileTranscriptionQueue: ObservableObject {
         }
     }
 
+    /// Bereinigt den Text eines Abschnitts: trimmen, Sprachbefehle (wenn an) und
+    /// Korrekturen. `nil`, wenn nichts übrig bleibt.
+    ///
+    /// Sprachbefehle und Korrekturen PRO SEGMENT — sonst passt der Text der
+    /// .srt nicht mehr zu dem, was im Fenster steht.
+    private func cleaned(_ text: String, commands: Bool) -> String? {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if commands { text = SpeechCommands.apply(to: text) }
+        text = dictionary.applyCorrections(to: text)
+        return text.isEmpty ? nil : text
+    }
+
+    /// Erkennt grobe Abschnitte, die mehrere Sprecher überspannen, je Sprecherspanne
+    /// neu. Abschnitte mit einem Sprecher bleiben unverändert. Scheitert eine Spanne
+    /// oder kommt kein Text heraus, bleibt der ursprüngliche Abschnitt erhalten.
+    private func resplit(_ segments: [TranscriptSegment], ranges: [SpeakerRange],
+                         samples: [Float], commands: Bool) async -> [TranscriptSegment] {
+        var result: [TranscriptSegment] = []
+        for segment in segments {
+            guard let spans = SpeakerResplit.spans(of: segment, ranges: ranges) else {
+                result.append(segment)
+                continue
+            }
+            var pieces: [TranscriptSegment] = []
+            var failed = false
+            for span in spans {
+                let from = min(max(Int(span.start * MediaDecoder.sampleRate), 0), samples.count)
+                let to = min(max(Int(span.end * MediaDecoder.sampleRate), from), samples.count)
+                guard let raw = try? await transcriber.transcribeSegments(Array(samples[from..<to])) else {
+                    failed = true
+                    break
+                }
+                for piece in raw {
+                    guard let text = cleaned(piece.text, commands: commands) else { continue }
+                    pieces.append(TranscriptSegment(text: text,
+                                                    start: piece.start + span.start,
+                                                    end: piece.end + span.start))
+                }
+            }
+            result.append(contentsOf: failed || pieces.isEmpty ? [segment] : pieces)
+        }
+        return result
+    }
+
     private func process(_ job: FileTranscriptionJob) async {
         if job.minutesOnly { await addMinutesOnly(to: job); return }
         guard !cancelled.contains(job.id) else { job.markCancelled(); return }
@@ -348,13 +393,7 @@ final class FileTranscriptionQueue: ObservableObject {
 
                 let raw = try await transcriber.transcribeSegments(block.samples)
                 for segment in raw {
-                    var text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !text.isEmpty else { continue }
-                    // Sprachbefehle und Korrekturen PRO SEGMENT — sonst passt der Text
-                    // der .srt nicht mehr zu dem, was im Fenster steht.
-                    if useCommands { text = SpeechCommands.apply(to: text) }
-                    text = dictionary.applyCorrections(to: text)
-                    guard !text.isEmpty else { continue }
+                    guard let text = cleaned(segment.text, commands: useCommands) else { continue }
                     collected.append(TranscriptSegment(text: text,
                                                        start: segment.start + block.startTime,
                                                        end: segment.end + block.startTime))
@@ -387,6 +426,12 @@ final class FileTranscriptionQueue: ObservableObject {
             job.state = .separatingSpeakers
             do {
                 let ranges = try await separator.ranges(for: allSamples)
+                // Grobe Abschnitte (Transcribe 2) reichen über Sprecherwechsel
+                // hinweg: an den Wechseln neu erkennen, bevor zugeordnet wird.
+                if await transcriber.segmentsAreCoarse {
+                    collected = await resplit(collected, ranges: ranges,
+                                              samples: allSamples, commands: useCommands)
+                }
                 collected = SpeakerAssignment.assign(ranges, to: collected)
                 job.segments = collected
                 job.rawText = TranscriptLayout.rawText(

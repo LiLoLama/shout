@@ -435,6 +435,7 @@ targets:
       - path: Sources/FlowLokal/HotkeyCombo.swift
       - path: Sources/FlowLokal/HotkeyPressClassifier.swift
       - path: Sources/FlowLokal/DictationTarget.swift
+      - path: Sources/FlowLokal/RecentDictation.swift
       - path: Sources/FlowLokal/ScratchpadSettings.swift
       - path: Sources/FlowLokal/RewriteSettings.swift
       - path: Sources/FlowLokal/GlobalHotkey.swift

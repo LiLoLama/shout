@@ -2325,6 +2325,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             // Startet sie nicht (Grund steht im Balken), bleibt sie unter „Zuletzt“.
             sounds.play(transformRunner.runInstruction(final, on: session) != nil ? .done : .error)
+        case .rewrite:
+            // Umformen — kommt mit dem RewriteController.
+            break
         }
     }
 

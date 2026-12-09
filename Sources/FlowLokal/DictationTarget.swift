@@ -11,11 +11,21 @@ enum DictationTarget: Equatable {
     case inbox
     /// Eine gesprochene Anweisung für den Zauberstab dieser Notiz — kein Diktat.
     case instruction(noteID: UUID)
+    /// Eine gesprochene Umformen-Anweisung für Text in einer fremden App.
+    case rewrite(source: RewriteSource, bundleID: String?)
 
     /// Ziel der normalen Diktiertaste: ins Panel, wenn es den Tastatur-Fokus hat
-    /// und eine Notiz offen ist; sonst in die App davor.
-    static func forDictationKey(panelIsKey: Bool, activeNote: UUID?, frontBundleID: String?) -> DictationTarget {
+    /// und eine Notiz offen ist; sonst — mit gehaltenem C und echter Markierung —
+    /// eine Umformen-Anweisung; sonst in die App davor. Die Markierung ist über die
+    /// Bedienungshilfen gelesen und gilt darum als änderbar; ob sie es wirklich ist,
+    /// prüft das Zurückschreiben.
+    static func forDictationKey(panelIsKey: Bool, activeNote: UUID?, frontBundleID: String?,
+                                selection: String? = nil, selectionDictation: Bool = false) -> DictationTarget {
         if panelIsKey, let activeNote { return .scratchpad(noteID: activeNote) }
+        if selectionDictation, let selection,
+           !selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .rewrite(source: .selection(text: selection, editable: true), bundleID: frontBundleID)
+        }
         return .frontApp(bundleID: frontBundleID)
     }
 
@@ -31,7 +41,9 @@ enum DictationTarget: Equatable {
     }
 
     var isInstruction: Bool {
-        if case .instruction = self { return true }
-        return false
+        switch self {
+        case .instruction, .rewrite: return true
+        default: return false
+        }
     }
 }

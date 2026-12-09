@@ -330,8 +330,9 @@ final class FileTranscriptionQueue: ObservableObject {
     }
 
     /// Erkennt grobe Abschnitte, die mehrere Sprecher überspannen, je Sprecherspanne
-    /// neu. Abschnitte mit einem Sprecher bleiben unverändert. Scheitert eine Spanne
-    /// oder kommt kein Text heraus, bleibt der ursprüngliche Abschnitt erhalten.
+    /// neu. Abschnitte mit einem Sprecher bleiben unverändert. Scheitert eine Spanne,
+    /// ergibt eine Sprecherspanne keinen Text oder geht zu viel Text verloren, bleibt
+    /// der ursprüngliche Abschnitt erhalten (siehe `SpeakerResplit.combine`).
     private func resplit(_ segments: [TranscriptSegment], ranges: [SpeakerRange],
                          samples: [Float], commands: Bool,
                          jobID: FileTranscriptionJob.ID) async -> [TranscriptSegment] {
@@ -347,23 +348,22 @@ final class FileTranscriptionQueue: ObservableObject {
                 result.append(segment)
                 continue
             }
-            var pieces: [TranscriptSegment] = []
-            var failed = false
+            var results: [(span: TimeSpan, pieces: [TranscriptSegment]?)] = []
             for span in spans {
                 let from = min(max(Int(span.start * MediaDecoder.sampleRate), 0), samples.count)
                 let to = min(max(Int(span.end * MediaDecoder.sampleRate), from), samples.count)
                 guard let raw = try? await transcriber.transcribeSegments(Array(samples[from..<to])) else {
-                    failed = true
+                    // Gescheitert: Der Abschnitt bleibt ohnehin, der Rest muss nicht mehr laufen.
+                    results.append((span, nil))
                     break
                 }
-                for piece in raw {
-                    guard let text = cleaned(piece.text, commands: commands) else { continue }
-                    pieces.append(TranscriptSegment(text: text,
-                                                    start: piece.start + span.start,
-                                                    end: piece.end + span.start))
+                let pieces = raw.compactMap { piece -> TranscriptSegment? in
+                    guard let text = cleaned(piece.text, commands: commands) else { return nil }
+                    return TranscriptSegment(text: text, start: piece.start + span.start, end: piece.end + span.start)
                 }
+                results.append((span, pieces))
             }
-            result.append(contentsOf: failed || pieces.isEmpty ? [segment] : pieces)
+            result.append(contentsOf: SpeakerResplit.combine(original: segment, results: results))
         }
         return result
     }

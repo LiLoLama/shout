@@ -66,6 +66,33 @@ enum SpeakerResplit {
         return spans.count > 1 ? spans : nil
     }
 
+    /// Mindestens dieser Anteil der Zeichen des ursprünglichen Abschnitts muss
+    /// die Neuerkennung zusammen liefern — sonst ging unterwegs Gesagtes verloren.
+    static let minTextShare: Double = 0.7
+
+    /// Ganz oder gar nicht: die neu erkannten Stücke oder der ursprüngliche
+    /// Abschnitt. `results` je Spanne in Reihenfolge; `pieces == nil` heißt,
+    /// die Erkennung ist gescheitert. Der Abschnitt bleibt, wenn
+    /// - eine Spanne scheiterte,
+    /// - eine Spanne von mindestens `minTurnSeconds` keinen Text ergab (dort
+    ///   redet jemand — leer heißt gescheitert, nicht still),
+    /// - zusammen weniger als `minTextShare` der Zeichen herauskommt.
+    static func combine(original: TranscriptSegment,
+                        results: [(span: TimeSpan, pieces: [TranscriptSegment]?)],
+                        minTurnSeconds: Double = minTurnSeconds,
+                        minTextShare: Double = minTextShare) -> [TranscriptSegment] {
+        var pieces: [TranscriptSegment] = []
+        for result in results {
+            guard let stuecke = result.pieces else { return [original] }
+            if stuecke.isEmpty, result.span.end - result.span.start >= minTurnSeconds { return [original] }
+            pieces += stuecke
+        }
+        guard !pieces.isEmpty else { return [original] }
+        let zeichen = pieces.map(\.text).joined(separator: " ").count
+        guard Double(zeichen) >= minTextShare * Double(original.text.count) else { return [original] }
+        return pieces
+    }
+
     private static func mergingNeighbours(_ turns: [SpeakerRange]) -> [SpeakerRange] {
         var merged: [SpeakerRange] = []
         for turn in turns {

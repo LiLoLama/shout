@@ -108,17 +108,17 @@ actor Transcriber {
         return text
     }
 
-    /// Wie `transcribe`, liefert aber die Abschnitte mit Zeitmarken — Grundlage für
-    /// Untertitel bei der Datei-Transkription.
-    ///
-    /// Ohne den Wachhund aus `transcribe`: Eine Datei mit langen Sprechpausen
-    /// sähe dort regelmäßig „verdächtig" aus, ohne dass etwas fehlt.
     /// Liefert die aktive Erkennung nur grobe Abschnitte? Siehe
     /// `SpeechEngine.segmentsAreCoarse`.
     var segmentsAreCoarse: Bool {
         get async { await engine?.segmentsAreCoarse ?? false }
     }
 
+    /// Wie `transcribe`, liefert aber die Abschnitte mit Zeitmarken — Grundlage für
+    /// Untertitel bei der Datei-Transkription.
+    ///
+    /// Ohne den Wachhund aus `transcribe`: Eine Datei mit langen Sprechpausen
+    /// sähe dort regelmäßig „verdächtig" aus, ohne dass etwas fehlt.
     func transcribeSegments(_ samples: [Float]) async throws -> [TranscriptSegment] {
         try await erkenne(samples).segments
     }

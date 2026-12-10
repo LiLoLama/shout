@@ -87,7 +87,9 @@ public class ChangelogParserTests
     [Fact]
     public void WindowsZeilenumbruecheStoerenNicht()
     {
-        var entries = ChangelogParser.Parse(Sample.Replace("\n", "\r\n"));
+        // Erst vereinheitlichen: Auf einem Windows-Checkout (autocrlf) hat die
+        // Quelldatei schon CRLF, ein blindes Ersetzen ergäbe sonst \r\r\n.
+        var entries = ChangelogParser.Parse(Sample.Replace("\r\n", "\n").Replace("\n", "\r\n"));
         Assert.Equal(2, entries.Count);
         Assert.DoesNotContain('\r', entries[0].German);
     }

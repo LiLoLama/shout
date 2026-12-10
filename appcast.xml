@@ -3,6 +3,22 @@
     <channel>
         <title>shout</title>
         <item>
+            <title>1.15.0</title>
+            <pubDate>Thu, 10 Dec 2026 15:43:09 +0100</pubDate>
+            <link>https://github.com/LiLoLama/shout</link>
+            <sparkle:version>55</sparkle:version>
+            <sparkle:shortVersionString>1.15.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout-1.15.0.dmg" length="61930837" type="application/octet-stream" sparkle:edSignature="24ZkhoVYpEVx6Lqr8hQIV+IXnudKZ3A6ViFOJ2ei6BlvoTXfd/j6Xf4G2gVpwXAcpXgnMx/hs8Pl1SZRJnpUAw=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout55-43.delta" sparkle:deltaFrom="43" length="31214386" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="o6OFHMx5mRLLS3ezkVs0sfM0ri4VxrYPcWqb5mvGxPYO6P8gAdPCnUkAZ0zAjpDeMtrWPnDp50PwGuYCEoWiAw=="/>
+                <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout55-42.delta" sparkle:deltaFrom="42" length="31464930" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="XvD5IH/v3CM+ewo3SfEKc7B3bvAY7mEW5AQGf8SoJvh2hp76v8F7Ya0hiAcqlgXdgPQ88fx2USIS1sRymKskBQ=="/>
+                <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout55-41.delta" sparkle:deltaFrom="41" length="31596202" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="5kx6lKCrbSxDn1HcZMpO7ol82t6RSUl0AXiiMuS4+d/MIUGZSKrkGR97fRJ9CbZ1tZY8sRm6S9sUxDaIsa0kAg=="/>
+                <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout55-40.delta" sparkle:deltaFrom="40" length="31571606" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="xGvz38q+cd6jDYM7Nc3eNG9nVQs8Kgdn1eQNntPCk/0gV6CoXSviPs7joQsUBC1hyMHkkVJ35IqCOlbYOOg9Cg=="/>
+                <enclosure url="https://github.com/LiLoLama/shout/releases/download/v1.15.0/shout55-39.delta" sparkle:deltaFrom="39" length="31805962" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="5TE1JXYtZdRLw6+wodw9AfDue2+14rhvjPZoZaT37Ft/F9t12Lt6MsmOJ926Du1NMbbalo6yU+rGZEU3ifdWCA=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>1.14.3</title>
             <pubDate>Thu, 26 Nov 2026 17:41:37 +0100</pubDate>
             <link>https://github.com/LiLoLama/shout</link>

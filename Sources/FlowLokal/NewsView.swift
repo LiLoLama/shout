@@ -133,7 +133,8 @@ struct NewsView: View {
 }
 
 /// Der Player im Sheet: 900 breit, das Video füllt die Breite, darunter „Schließen“.
-private struct ExplainerSheet: View {
+/// Auch von „Allgemein“ für den Rundgang genutzt.
+struct ExplainerSheet: View {
     let name: String
     let keys: [String]
     let onClose: () -> Void

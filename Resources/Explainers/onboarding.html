@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shout. – So funktioniert shout.</title>
+<style>
+  /* Bewusst nur dunkel, wie die App. Keine eigenen Bedienelemente: die App hat eine native Leiste. */
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0B0B0E; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; }
+</style>
+<canvas id="cv" width="1600" height="1000" role="img"></canvas>
+<script src="sounds.js"></script>
+<script src="music-onboarding.js"></script>
+<script src="kit.js"></script>
+<script>
+/* ====================================================================
+   „So funktioniert shout.“ — Rundgang durch alle Funktionen (~77 s)
+   Szenen: Diktieren · Aufräumen · Umformen · Meeting · Dateien ·
+           Wörterbuch · Notizen · Abschluss
+   ==================================================================== */
+(() => {
+const DUR = 77;
+
+const TEXT = {
+  de: {
+    aria: 'Rundgang: So funktioniert shout.',
+    titleA: 'So funktioniert', sub: 'Sprechen statt tippen. In jeder App.',
+    mailApp: 'Mail', mailMenus: ['Ablage', 'Bearbeiten', 'Darstellung', 'Nachricht'],
+    notesApp: 'Notizen', notesMenus: ['Ablage', 'Bearbeiten', 'Format'],
+    callApp: 'Videocall', callMenus: ['Meeting', 'Ansicht', 'Fenster'],
+    shoutApp: 'shout.', shoutMenus: ['Ablage', 'Bearbeiten', 'Fenster'],
+    mailTitle: 'Neue E-Mail', to: 'An:', toVal: 'Team Nord', subject: 'Betreff:', subjectVal: 'Donnerstag',
+    hold: 'HALTEN', tap: 'ANTIPPEN',
+    spoken1: 'ähm also können wir das Treffen auf Donnerstag verschieben Fragezeichen danke dir'.split(' '),
+    written1: 'Können wir das Treffen auf Donnerstag verschieben? Danke dir.',
+    capHold: k => `${k} halten und sprechen.`,
+    capInsert: 'Loslassen – der Text steht, wo dein Cursor ist.',
+    said: 'GESAGT', wrote: 'GESCHRIEBEN',
+    // Wörter: [Text, Art] — f = Füllwort, c = Sprachbefehl
+    tokens: [['ähm', 'f'], ['hallo'], ['zusammen'], ['Komma', 'c'], ['neue Zeile', 'c'], ['also', 'f'], ['das'], ['Treffen'], ['ist'], ['am'], ['Donnerstag'], ['um'], ['zwei'], ['Punkt', 'c']],
+    clean: 'Hallo zusammen,\nDas Treffen ist am Donnerstag um zwei.',
+    commands: ['„Komma“', '„Punkt“', '„Fragezeichen“', '„neue Zeile“', '„neuer Absatz“'],
+    capClean: 'Füllwörter fliegen raus, Satzzeichen kommen rein.',
+    capCommands: 'Sprachbefehle werden zu echten Zeichen und Umbrüchen.',
+    noteTitle: 'Notizen zum Termin',
+    rough: 'treffen donnerstag verschoben, neue uhrzeit 14 uhr, raum bleibt gleich, bitte agenda vorher schicken',
+    barHead: 'Markierung · 96 Zeichen',
+    barItems: ['Aufräumen', 'Als Mail', 'Zusammenfassen', 'To-do-Liste', 'Ins Englische'],
+    barHint: 'Sprechen: eigene Anweisung',
+    working: 'Schreibe als Mail …', done: 'Als Mail umgeschrieben', undo: 'Rückgängig',
+    mail: 'Hallo zusammen,\n\nunser Treffen am Donnerstag ist auf 14 Uhr verschoben. Der Raum bleibt gleich.\n\nBitte schickt mir die Agenda vorab.\n\nViele Grüße',
+    capSelect: k => `Text markieren, ${k} drücken.`,
+    capRewrite: 'Als Mail, kürzer, als Liste – in jeder App.',
+    meetLive: 'Meeting läuft', meetAsk: 'Mitschneiden und daraus ein Protokoll machen?',
+    meetYes: 'Mitschneiden', meetNo: 'Nicht jetzt', meetRec: 'Wird mitgeschnitten', stop: 'Stoppen',
+    meetSaved: 'Mitschnitt gesichert',
+    protTitle: 'Wochenplanung', protMeta: '47 Min · 3 Sprecher',
+    protSum: 'Zusammenfassung', protSumItems: ['Launch rückt auf den 14. vor', 'Budget für Anzeigen ist freigegeben', 'Website-Texte kommen bis Freitag'],
+    protNext: 'Nächste Schritte', protNextItems: ['Anna: Pressetext entwerfen', 'Ben: Termine mit der Agentur'],
+    protLog: 'Mitschrift', spk: ['Sprecher 1', 'Sprecher 2'],
+    protLines: ['Dann ziehen wir den Launch vor.', 'Passt, ich kümmere mich um die Agentur.'],
+    capMeet: 'Meetings erkennt shout. von selbst.',
+    capProt: 'Nach dem Stoppen: Protokoll mit Sprechern.',
+    navRec: 'Aufnahme & Text', navPill: 'Pille', navRewrite: 'Umformen', navMeeting: 'Meeting',
+    navFiles: 'Dateien', navNotes: 'Notizen', navDict: 'Wörterbuch',
+    navHistory: 'Verlauf', navStats: 'Statistik', navModels: 'Modelle', navGeneral: 'Allgemein', navNews: 'Neuigkeiten',
+    filesTitle: 'Dateien', filesNote: 'Wird hier gelesen, nichts wird hochgeladen.',
+    drop: 'Audio oder Video hierher ziehen', dropSub: 'Alles, was macOS abspielen kann',
+    fileName: 'Interview.m4a', fileLen: '18:40', jobs: 'Aufträge', jobDone: 'Fertig',
+    fileText: ['Wie hat das Projekt angefangen?', 'Eigentlich mit einer Notiz auf dem Handy. Wir wollten', 'nur wissen, ob die Idee überhaupt trägt …'],
+    capFiles: 'Audio oder Video hineinziehen – shout. schreibt mit.',
+    dictLine1a: 'Danke an Frau ', dictWrong: 'Kowalski', dictRight: 'Kowalczyk', dictLine1b: ' für das Angebot.',
+    dictSpoken: 'Termin mit Frau Kowalczyk am Montag'.split(' '),
+    learned: 'Ins Wörterbuch gelernt',
+    capFix: 'Einmal verbessert …', capLearn: '… und ab jetzt richtig geschrieben.',
+    inboxSpoken: 'morgen Angebot an Studio Nord schicken'.split(' '),
+    toast: 'Im Eingang notiert', toastAction: 'Öffnen',
+    padTab: 'Eingang', padTabs: ['Eingang', 'Ideen', 'Einkauf'],
+    padItems: ['Morgen Angebot an Studio Nord schicken', 'Onboarding-Video kürzen', 'Druckerpatronen bestellen'],
+    padToday: 'Heute', padEarlier: 'Früher',
+    capInbox: 'Gedanken per Taste in den Eingang …',
+    capPad: '… gesammelt im Scratchpad.',
+    endTitle: 'Alles bleibt auf deinem Mac.',
+    endRows: k => [[k.dictate, 'Halten zum Diktieren'], [k.rewrite, 'Markiertes umformen'], [k.pad, 'Scratchpad öffnen']],
+    endFoot: 'Lokal · ohne Konto · Modelle frei wählbar'
+  },
+  en: {
+    aria: 'Tour: how shout. works',
+    titleA: 'This is how', sub: 'Speak instead of typing. In any app.',
+    mailApp: 'Mail', mailMenus: ['File', 'Edit', 'View', 'Message'],
+    notesApp: 'Notes', notesMenus: ['File', 'Edit', 'Format'],
+    callApp: 'Video Call', callMenus: ['Meeting', 'View', 'Window'],
+    shoutApp: 'shout.', shoutMenus: ['File', 'Edit', 'Window'],
+    mailTitle: 'New Message', to: 'To:', toVal: 'Team North', subject: 'Subject:', subjectVal: 'Thursday',
+    hold: 'HOLD', tap: 'TAP',
+    spoken1: 'um so can we move the meeting to Thursday question mark thanks a lot'.split(' '),
+    written1: 'Can we move the meeting to Thursday? Thanks a lot.',
+    capHold: k => `Hold ${k} and speak.`,
+    capInsert: 'Let go – the text lands where your cursor is.',
+    said: 'SAID', wrote: 'WRITTEN',
+    tokens: [['um', 'f'], ['hi'], ['everyone'], ['comma', 'c'], ['new line', 'c'], ['so', 'f'], ['the'], ['meeting'], ['is'], ['on'], ['Thursday'], ['at'], ['two'], ['period', 'c']],
+    clean: 'Hi everyone,\nThe meeting is on Thursday at two.',
+    commands: ['“comma”', '“period”', '“question mark”', '“new line”', '“new paragraph”'],
+    capClean: 'Filler words go, punctuation comes in.',
+    capCommands: 'Voice commands become real marks and line breaks.',
+    noteTitle: 'Meeting notes',
+    rough: 'meeting thursday moved, new time 2 pm, same room, please send the agenda beforehand',
+    barHead: 'Selection · 85 characters',
+    barItems: ['Clean up', 'As email', 'Summarize', 'To-do list', 'To English'],
+    barHint: 'Speak: your own instruction',
+    working: 'Writing as email …', done: 'Rewritten as email', undo: 'Undo',
+    mail: 'Hi everyone,\n\nour meeting on Thursday has moved to 2 pm. The room stays the same.\n\nPlease send me the agenda in advance.\n\nBest regards',
+    capSelect: k => `Select text, press ${k}.`,
+    capRewrite: 'As email, shorter, as a list – in any app.',
+    meetLive: 'Meeting in progress', meetAsk: 'Record it and turn it into minutes?',
+    meetYes: 'Record', meetNo: 'Not now', meetRec: 'Recording', stop: 'Stop',
+    meetSaved: 'Recording saved',
+    protTitle: 'Weekly planning', protMeta: '47 min · 3 speakers',
+    protSum: 'Summary', protSumItems: ['Launch moves up to the 14th', 'Ad budget is approved', 'Website copy due Friday'],
+    protNext: 'Next steps', protNextItems: ['Anna: draft the press release', 'Ben: book the agency'],
+    protLog: 'Transcript', spk: ['Speaker 1', 'Speaker 2'],
+    protLines: ['Then let’s move the launch up.', 'Fine, I’ll handle the agency.'],
+    capMeet: 'shout. notices meetings on its own.',
+    capProt: 'After you stop: minutes with speakers.',
+    navRec: 'Recording & Text', navPill: 'Pill', navRewrite: 'Rewrite', navMeeting: 'Meeting',
+    navFiles: 'Files', navNotes: 'Notes', navDict: 'Dictionary',
+    navHistory: 'History', navStats: 'Statistics', navModels: 'Models', navGeneral: 'General', navNews: 'What’s New',
+    filesTitle: 'Files', filesNote: 'Read right here, nothing is uploaded.',
+    drop: 'Drop audio or video here', dropSub: 'Anything macOS can play',
+    fileName: 'Interview.m4a', fileLen: '18:40', jobs: 'Jobs', jobDone: 'Done',
+    fileText: ['How did the project start?', 'Honestly, with a note on my phone. We just wanted', 'to find out whether the idea holds up …'],
+    capFiles: 'Drop in audio or video – shout. transcribes it.',
+    dictLine1a: 'Thanks to Ms ', dictWrong: 'Kowalski', dictRight: 'Kowalczyk', dictLine1b: ' for the offer.',
+    dictSpoken: 'meeting with Ms Kowalczyk on Monday'.split(' '),
+    learned: 'Learned into the dictionary',
+    capFix: 'Fix it once …', capLearn: '… and it’s spelled right from now on.',
+    inboxSpoken: 'send the offer to Studio North tomorrow'.split(' '),
+    toast: 'Added to Inbox', toastAction: 'Open',
+    padTab: 'Inbox', padTabs: ['Inbox', 'Ideas', 'Shopping'],
+    padItems: ['Send the offer to Studio North tomorrow', 'Shorten the onboarding video', 'Order printer ink'],
+    padToday: 'Today', padEarlier: 'Earlier',
+    capInbox: 'Thoughts into the Inbox with one key …',
+    capPad: '… collected in the Scratchpad.',
+    endTitle: 'Everything stays on your Mac.',
+    endRows: k => [[k.dictate, 'Hold to dictate'], [k.rewrite, 'Rewrite the selection'], [k.pad, 'Open the Scratchpad']],
+    endFoot: 'Local · no account · choose your models'
+  }
+};
+const L = TEXT[LANG];
+
+/* ---------- Zeitplan (Sekunden) ---------- */
+const TL = {
+  titleOut: 3.0, screenIn: 3.1,
+  // 1 · Diktieren
+  dKeysIn: 4.2, dOn: 5.3, dOff: 10.2, dIns: 11.1, dKeysOut: 11.0,
+  // 2 · Aufräumen
+  cIn: 16.6, cStrike: 19.4, cWrite: 20.6, cCmds: 23.0, cOut: 26.4,
+  // 3 · Umformen
+  rIn: 27.0, rSel0: 28.0, rSel1: 29.0, rKeysIn: 29.0, rTap: 29.7, rBar: 29.9, rPick: 31.2,
+  rWork: 31.4, rDone: 32.9, rKeysOut: 30.6, rOut: 38.2,
+  // 4 · Meeting
+  mIn: 38.4, mCard: 39.4, mClick: 41.0, mStop: 45.2, mSaved: 45.4, mProt: 46.2, mOut: 50.4,
+  // 5 · Dateien
+  fIn: 50.6, fDrag0: 51.4, fDrop: 52.7, fJob: 53.0, fDone: 55.2, fOut: 57.4,
+  // 6 · Wörterbuch
+  wIn: 57.6, wSel: 58.5, wType0: 59.2, wType1: 60.4, wToast: 60.7, wOn: 61.9, wOff: 63.6, wIns: 64.3, wOut: 65.8,
+  // 7 · Notizen
+  nIn: 66.0, nKeysIn: 66.2, nOn: 66.9, nOff: 69.0, nToast: 69.3, nPadKeysIn: 69.6, nTap: 70.2, nPanel: 70.4, nOut: 73.0,
+  // 8 · Abschluss
+  endCard: 73.0
+};
+const CAPTIONS = [
+  [4.0, 10.3, 'capHold'], [10.6, 16.3, 'capInsert'],
+  [17.0, 22.6, 'capClean'], [22.9, 26.4, 'capCommands'],
+  [27.4, 31.0, 'capSelect'], [31.4, 38.0, 'capRewrite'],
+  [39.0, 45.6, 'capMeet'], [45.9, 50.3, 'capProt'],
+  [51.0, 57.3, 'capFiles'],
+  [58.0, 61.6, 'capFix'], [61.9, 65.7, 'capLearn'],
+  [66.3, 69.9, 'capInbox'], [70.2, 72.9, 'capPad']
+];
+// Texte mit den echten Tasten des Nutzers.
+const CAP = Object.assign({}, L, { capHold: L.capHold(KEYS.dictate), capSelect: L.capSelect(KEYS.rewrite) });
+
+/* ---------- Kleine Helfer ---------- */
+const sceneA = (a, b, fi = 0.5, fo = 0.5) => vis(t, a, b, fi, fo);
+// Pfad aus [Zeit, x, y]; zwischen den Punkten weich.
+function path(keys) {
+  if (t <= keys[0][0]) return { x: keys[0][1], y: keys[0][2] };
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const p = E.ioC(seg(t, keys[i - 1][0], keys[i][0]));
+      return { x: lerp(keys[i - 1][1], keys[i][1], p), y: lerp(keys[i - 1][2], keys[i][2], p) };
+    }
+  }
+  const k = keys[keys.length - 1]; return { x: k[1], y: k[2] };
+}
+function dimScreen(a) { if (a <= 0) return; ctx.fillStyle = `rgba(6,6,8,${0.62 * a})`; ctx.fillRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h); }
+// Hinweis oben rechts (wie die App): Symbol, Text, optional Aktion.
+function notice(ic, text, action, a, dx = 0, o = {}) {
+  if (a <= 0) return;
+  const s = 20, msgW = mw(text, s, 500), actW = action ? mw(action, s, 500) + 22 : 0;
+  const w = 30 + 28 + 14 + msgW + actW + 26, h = 64;
+  const x = (o.right ?? SCREEN.x + SCREEN.w - 28) - w + dx, y = o.y ?? SCREEN.y + 56;
+  ctx.save(); ctx.globalAlpha *= a;
+  shadowed(() => fillRR(x, y, w, h, 16, '#2B2D31'), 40, 14, 0.55);
+  fillRR(x, y, w, h, 16, vgrad(y, y + h, '#33363A', '#26282B'));
+  strokeRR(x, y, w, h, 16, 'rgba(255,255,255,0.10)', 1.5);
+  icon(ic, x + 30 + 12, y + h / 2, 26, C.live, { lw: 2 });
+  tx(text, x + 30 + 28 + 14, y + h / 2 + 7, { s, w: 500 });
+  if (action) tx(action, x + w - 26, y + h / 2 + 7, { s, w: 600, c: C.hot, al: 'right' });
+  ctx.restore();
+}
+
+/* ---------- Titel ---------- */
+function titleScene() {
+  const out = E.ioC(seg(t, TL.titleOut, TL.titleOut + 0.5));
+  if (out >= 1) return;
+  const a = 1 - out, dy = -out * 24;
+  const z = 1 + 0.025 * E.ioS(seg(t, 0, 3));
+  ctx.save();
+  ctx.translate(800, 470); ctx.scale(z, z); ctx.translate(-800, -470);
+  glow(800, 470, 560, 0.09 * a);
+  const s = 96;
+  const wA = mw(L.titleA + ' ', s, 700, 'disp'), wB = mw('shout', s, 800, 'disp'), wD = mw('.', s, 800, 'disp');
+  const x0 = 800 - (wA + wB + wD) / 2, ia = E.oC(seg(t, 0.1, 0.8));
+  tx(L.titleA, x0, 470 + dy + (1 - ia) * 14, { s, w: 700, f: 'disp', a: a * ia });
+  tx('shout', x0 + wA, 470 + dy + (1 - ia) * 14, { s, w: 800, f: 'disp', a: a * ia });
+  tx('.', x0 + wA + wB, 470 + dy + (1 - ia) * 14, { s, w: 800, f: 'disp', c: C.live, a: a * ia, glow: 'rgba(255,74,10,0.6)', gb: 18 });
+  const sa = E.oC(seg(t, 0.5, 1.2));
+  tx(L.sub, 800, 552 + dy + (1 - sa) * 10, { s: 32, w: 400, c: C.mute, al: 'center', a: sa * a });
+  ctx.restore();
+}
+
+/* ---------- 1 · Diktieren ---------- */
+const MAILW = { x: 300, y: 112, w: 1000, h: 520 };
+const PILL = { x: 800, y: 790 };
+let written1 = null;
+function mailWindow(a) {
+  if (a <= 0) return;
+  const { x, y, w, h } = MAILW;
+  ctx.save(); ctx.globalAlpha *= a;
+  windowChrome(x, y, w, h, L.mailTitle);
+  icon('plane', x + w - 36, y + 26, 22, C.mute);
+  const lx = x + 40;
+  tx(L.to, lx, y + 104, { s: 21, w: 400, c: C.mute });
+  tx(L.toVal, lx + mw(L.to, 21, 400) + 12, y + 104, { s: 21, w: 500 });
+  ctx.fillStyle = C.hair; ctx.fillRect(lx, y + 126, w - 80, 1.5);
+  tx(L.subject, lx, y + 166, { s: 21, w: 400, c: C.mute });
+  tx(L.subjectVal, lx + mw(L.subject, 21, 400) + 12, y + 166, { s: 21, w: 500 });
+  ctx.fillStyle = C.hair; ctx.fillRect(lx, y + 188, w - 80, 1.5);
+  const by = y + 228;
+  if (t < TL.dIns) caret(lx, by + 26, 30);
+  else {
+    const n = written1.rows.length;
+    written1.rows.forEach((r, i) => {
+      // Wörter strömen hinein
+      font(26, 400);
+      const words = r.text.split(' '); let wx = lx;
+      words.forEach((wd, j) => {
+        const k = (i * 12 + j) * 0.035;
+        const p = E.oC(seg(t, TL.dIns + k, TL.dIns + k + 0.3));
+        tx(wd, wx, by + r.y + 26 + (1 - p) * 6, { s: 26, w: 400, a: p });
+        wx += mw(wd + ' ', 26, 400);
+      });
+    });
+    const last = written1.rows[n - 1];
+    if (t > TL.dIns + 1) caret(lx + last.w + 6, by + last.y + 28, 30);
+    const fl = vis(t, TL.dIns - 0.05, TL.dIns + 1.3, 0.2, 0.9);
+    if (fl > 0) strokeRR(x - 2, y - 2, w + 4, h + 4, 16, `rgba(255,74,10,${0.5 * fl})`, 2.5);
+  }
+  ctx.restore();
+}
+function sceneDictate() {
+  const a = 1 - E.ioC(seg(t, TL.cOut - 0.2, TL.cOut + 0.4));
+  mailWindow(a);
+  const lv = 0.45 + 0.55 * vn(t * 3.1);
+  const live = E.oC(seg(t, TL.dOn + 0.05, TL.dOn + 0.3)) * (1 - E.iC(seg(t, TL.dOff, TL.dOff + 0.2)));
+  pill(PILL.x, PILL.y, { a: live, mode: 'live', level: lv, words: spokenWords(L.spoken1, TL.dOn + 0.4, TL.dOff - 0.15) });
+  const proc = vis(t, TL.dOff + 0.15, TL.dIns + 0.1, 0.15, 0.2);
+  pill(PILL.x, PILL.y, { a: proc, mode: 'processing' });
+  keysScene(KEYS.dictate, TL.dKeysIn, TL.dKeysOut, [[TL.dOn, TL.dOff]], [[L.hold, TL.dOn - 0.1, TL.dOff + 0.2]]);
+}
+
+/* ---------- 2 · Aufräumen ---------- */
+const CMP = { x: 170, y: 170, w: 1260, h: 470 };
+let cleanLay = null;
+function sceneClean() {
+  const a = sceneA(TL.cIn, TL.cOut, 0.6, 0.5);
+  if (a <= 0) return;
+  dimScreen(a);
+  const { x, y, w, h } = CMP, rise = (1 - E.oC(seg(t, TL.cIn, TL.cIn + 0.7))) * 26;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(0, rise);
+  mCard(x, y, w, h, 22);
+  const half = (w - 120) / 2, lx = x + 48, rx = x + 72 + half;
+  // Spaltenköpfe
+  tx(L.said, lx, y + 60, { s: 16, w: 700, f: 'mono', ls: 4, c: C.mute });
+  tx(L.wrote, rx, y + 60, { s: 16, w: 700, f: 'mono', ls: 4, c: C.live });
+  mWell(lx - 16, y + 84, half + 8, 220, 14);
+  mWell(rx - 16, y + 84, half + 8, 220, 14);
+  // Gesagt: Wörter erscheinen, Füllwörter werden durchgestrichen, Befehle leuchten
+  const s = 27, sp = mw(' ', s, 400), maxW = half - 30;
+  let wx = lx + 4, wy = y + 136;
+  const strike = E.ioC(seg(t, TL.cStrike, TL.cStrike + 0.6));
+  L.tokens.forEach(([word, kind], i) => {
+    const ww = mw(word, s, kind === 'c' ? 600 : 400) + (kind === 'c' ? 20 : 0);
+    if (wx + ww > lx + 4 + maxW) { wx = lx + 4; wy += 48; }
+    const p = E.oC(seg(t, TL.cIn + 0.5 + i * 0.12, TL.cIn + 0.8 + i * 0.12));
+    if (kind === 'c') {
+      const lit = strike;
+      fillRR(wx, wy - 30, ww, 40, 10, `rgba(255,74,10,${0.08 + 0.14 * lit})`);
+      if (lit > 0) strokeRR(wx, wy - 30, ww, 40, 10, `rgba(255,96,40,${0.7 * lit})`, 1.4);
+      tx(word, wx + 10, wy, { s, w: 600, c: mix(RGB.ink, [255, 150, 100], lit), a: p });
+    } else if (kind === 'f') {
+      tx(word, wx, wy, { s, w: 400, c: C.mute, a: p * (1 - 0.55 * strike) });
+      if (strike > 0) { ctx.fillStyle = `rgba(255,74,10,${0.9 * p})`; ctx.fillRect(wx - 2, wy - 10, (ww + 4) * strike, 2.5); }
+    } else tx(word, wx, wy, { s, w: 400, a: p });
+    wx += ww + sp;
+  });
+  // Geschrieben: sauberer Text erscheint
+  cleanLay.rows.forEach((r, i) => {
+    const p = E.oC(seg(t, TL.cWrite + i * 0.35, TL.cWrite + 0.5 + i * 0.35));
+    tx(r.text, rx + 4, y + 136 + r.y + (1 - p) * 8, { s: 29, w: 500, a: p });
+  });
+  // Sprachbefehle als Chips
+  const cp = i => E.oB(seg(t, TL.cCmds + i * 0.12, TL.cCmds + 0.5 + i * 0.12));
+  font(20, 500);
+  const chips = L.commands.map(c => mw(c, 20, 500) + 36);
+  const tot = chips.reduce((s2, v) => s2 + v, 0) + 16 * (chips.length - 1);
+  let cx = x + w / 2 - tot / 2;
+  L.commands.forEach((c, i) => {
+    const p = clamp(cp(i), 0, 1.2);
+    if (p <= 0) { cx += chips[i] + 16; return; }
+    ctx.save(); ctx.globalAlpha *= clamp(p);
+    const cy = y + 362 + (1 - p) * 14;
+    mKey(cx, cy, chips[i], 46, 12, c, { s: 20, lit: i === 0 || i === 3 ? 1 : 0 });
+    ctx.restore();
+    cx += chips[i] + 16;
+  });
+  ctx.restore();
+}
+
+/* ---------- 3 · Umformen ---------- */
+const EDW = { x: 300, y: 104, w: 1000, h: 600 };
+let roughLay = null, mailLay = null;
+function sceneRewrite() {
+  const a = sceneA(TL.rIn, TL.rOut, 0.5, 0.5);
+  if (a <= 0) return;
+  const { x, y, w, h } = EDW;
+  ctx.save(); ctx.globalAlpha *= a;
+  windowChrome(x, y, w, h, null, { bg: '#1D1D21' });
+  tx(L.noteTitle, x + 50, y + 116, { s: 34, w: 700, f: 'disp' });
+  const bx = x + 50, by = y + 150;
+  const swapOut = E.ioC(seg(t, TL.rWork, TL.rWork + 0.3));
+  if (t < TL.rDone) {
+    // Auswahl wandert über den Text
+    const sel = seg(t, TL.rSel0, TL.rSel1), n = roughLay.rows.length;
+    roughLay.rows.forEach((r, i) => {
+      const k = clamp(sel * n - i);
+      if (k > 0) fillRR(bx - 4, by + r.y + 4, r.w * k + 8, 40, 6, `rgba(255,74,10,${0.26 * (1 - swapOut)})`);
+      tx(r.text, bx, by + r.y + 34, { s: 27, w: 400, c: '#D8D5DC', a: 1 - swapOut });
+    });
+  } else {
+    mailLay.rows.forEach((r, i) => {
+      const p = E.oC(seg(t, TL.rDone + i * 0.1, TL.rDone + 0.45 + i * 0.1));
+      tx(r.text, bx, by + r.y + 34 + (1 - p) * 8, { s: 27, w: 400, a: p });
+    });
+    const fl = vis(t, TL.rDone, TL.rDone + 1.4, 0.2, 0.9);
+    if (fl > 0) strokeRR(x - 2, y - 2, w + 4, h + 4, 16, `rgba(255,74,10,${0.5 * fl})`, 2.5);
+  }
+  ctx.restore();
+  // Umformen-Leiste unter der Markierung
+  const ba = E.oC(seg(t, TL.rBar, TL.rBar + 0.3)) * (1 - E.ioC(seg(t, TL.rPick + 0.12, TL.rPick + 0.35)));
+  if (ba > 0) {
+    const bw = 400, bh = 64 + L.barItems.length * 46 + 52, bxx = x + 120, byy = y + 290 + (1 - ba) * -10;
+    ctx.save(); ctx.globalAlpha *= a * ba;
+    shadowed(() => fillRR(bxx, byy, bw, bh, 18, '#26282B'), 50, 18, 0.65);
+    fillRR(bxx, byy, bw, bh, 18, vgrad(byy, byy + bh, '#34373B', '#25272A'));
+    strokeRR(bxx, byy, bw, bh, 18, 'rgba(255,255,255,0.10)', 1.5);
+    icon('wand', bxx + 34, byy + 34, 20, C.live);
+    tx(L.barHead, bxx + 56, byy + 41, { s: 17, w: 600, c: C.mute });
+    const hi = t < TL.rBar + 0.6 ? 0 : 1;
+    const hiY = lerp(0, 1, E.ioC(seg(t, TL.rBar + 0.55, TL.rBar + 0.85)));
+    L.barItems.forEach((it, i) => {
+      const iy = byy + 64 + i * 46;
+      if (i === 0) {
+        const yy = byy + 64 + hiY * 46;
+        const press = pressAt(t, TL.rPick, TL.rPick + 0.1);
+        fillRR(bxx + 12, yy, bw - 24, 40, 10, vgrad(yy, yy + 40, '#43464B', '#33363A'));
+        litRim(bxx + 12, yy + press * 1.5, bw - 24, 40, 10, 0.6 + 0.4 * press);
+      }
+      tx(it, bxx + 34, iy + 27, { s: 20, w: i === hi ? 600 : 400, c: i === hi ? C.ink : '#C9C6CE' });
+      tx(String(i + 1), bxx + bw - 34, iy + 27, { s: 16, w: 500, f: 'mono', c: C.dim, al: 'right' });
+    });
+    ctx.fillStyle = C.hair; ctx.fillRect(bxx + 20, byy + bh - 50, bw - 40, 1);
+    icon('mic', bxx + 34, byy + bh - 25, 18, C.mute);
+    tx(L.barHint, bxx + 56, byy + bh - 18, { s: 17, w: 400, c: C.mute });
+    ctx.restore();
+  }
+  // Arbeitet: Pille mit Hinweis, dann Erfolgshinweis
+  const wk = vis(t, TL.rWork, TL.rDone + 0.1, 0.2, 0.2);
+  if (wk > 0) {
+    pill(PILL.x, PILL.y, { a: wk * a, mode: 'processing' });
+    tx(L.working, PILL.x, PILL.y - 66, { s: 22, w: 500, c: '#C9C6CE', al: 'center', a: wk * a });
+  }
+  const dn = vis(t, TL.rDone + 0.2, TL.rOut - 0.3, 0.35, 0.4);
+  notice('check', L.done, L.undo, dn * a, (1 - E.oC(seg(t, TL.rDone + 0.2, TL.rDone + 0.6))) * 30);
+  keysScene(KEYS.rewrite, TL.rKeysIn, TL.rKeysOut, [[TL.rTap, TL.rTap + 0.14]], [[L.tap, TL.rTap - 0.1, TL.rTap + 0.8]]);
+  // Mauszeiger markiert den Text
+  const ca = vis(t, TL.rIn + 0.3, TL.rSel1 + 0.5, 0.3, 0.3);
+  if (ca > 0) {
+    const last = roughLay.rows[roughLay.rows.length - 1];
+    const p = path([[TL.rIn + 0.3, 900, 560], [TL.rSel0, EDW.x + 46, EDW.y + 160], [TL.rSel1, EDW.x + 54 + last.w, EDW.y + 150 + last.y + 30]]);
+    mouseCursor(p.x, p.y, pressAt(t, TL.rSel0, TL.rSel1) * 0.6, ca * a);
+  }
+}
+
+/* ---------- 4 · Meeting ---------- */
+const VC = { x: 130, y: 104, w: 1040, h: 640 };
+const PEOPLE = [['AN', [255, 140, 90]], ['BK', [154, 140, 245]], ['MS', [90, 190, 160]], ['JL', [230, 190, 90]]];
+function callWindow(a) {
+  if (a <= 0) return;
+  const { x, y, w, h } = VC;
+  ctx.save(); ctx.globalAlpha *= a;
+  windowChrome(x, y, w, h, L.protTitle, { bg: '#151518' });
+  const gx = x + 24, gy = y + 76, tw = (w - 72) / 2, th = (h - 180) / 2;
+  PEOPLE.forEach(([ini, rgb], i) => {
+    const tx0 = gx + (i % 2) * (tw + 24), ty0 = gy + Math.floor(i / 2) * (th + 20);
+    fillRR(tx0, ty0, tw, th, 14, '#202024');
+    const g = ctx.createRadialGradient(tx0 + tw / 2, ty0 + th / 2, 0, tx0 + tw / 2, ty0 + th / 2, th);
+    g.addColorStop(0, `rgba(${rgb},0.16)`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(tx0, ty0, tw, th);
+    // Wer spricht, hat einen hellen Rand
+    const talk = clamp((vn(t * 1.3 + i * 5.1) - 0.58) * 8);
+    ctx.fillStyle = `rgba(${rgb},0.85)`; ctx.beginPath(); ctx.arc(tx0 + tw / 2, ty0 + th / 2 - 6, 46, 0, Math.PI * 2); ctx.fill();
+    tx(ini, tx0 + tw / 2, ty0 + th / 2 + 4, { s: 30, w: 700, c: '#141416', al: 'center', bl: 'middle' });
+    if (talk > 0) strokeRR(tx0, ty0, tw, th, 14, `rgba(${rgb},${0.8 * talk})`, 2.5);
+  });
+  // Leiste unten
+  const ly = y + h - 70;
+  [['mic', 0], ['person', 1], ['xmark', 2]].forEach(([ic, i]) => {
+    const bx = x + w / 2 - 90 + i * 90;
+    fillRR(bx - 28, ly, 56, 48, 14, i === 2 ? '#B43A2E' : '#2A2B30');
+    icon(ic, bx, ly + 24, 22, '#E8E6EA');
+  });
+  ctx.restore();
+}
+const MCARD = { w: 500, x: 1040, y: 120 };
+function meetCard(a) {
+  if (a <= 0) return;
+  const { w, x, y } = MCARD;
+  const run = E.ioC(seg(t, TL.mClick + 0.1, TL.mClick + 0.5));
+  const saved = E.ioC(seg(t, TL.mSaved, TL.mSaved + 0.35));
+  const h = lerp(lerp(178, 118, run), 96, saved);
+  ctx.save(); ctx.globalAlpha *= a;
+  shadowed(() => fillRR(x, y, w, h, 20, '#26282B'), 50, 18, 0.6);
+  fillRR(x, y, w, h, 20, vgrad(y, y + h, '#35383C', '#25272A'));
+  strokeRR(x, y, w, h, 20, 'rgba(255,255,255,0.10)', 1.5);
+  ctx.save(); rr(x, y, w, h, 20); ctx.clip();
+  // Frage
+  const qa = 1 - run;
+  if (qa > 0.01) {
+    ctx.save(); ctx.globalAlpha *= qa;
+    icon('headphones', x + 40, y + 46, 26, C.live);
+    tx(L.meetLive, x + 70, y + 54, { s: 22, w: 700 });
+    tx(L.meetAsk, x + 70, y + 86, { s: 18, w: 400, c: C.mute });
+    const press = pressAt(t, TL.mClick, TL.mClick + 0.12);
+    const yesW = mw(L.meetYes, 19, 600) + 44, noW = mw(L.meetNo, 19, 500) + 44;
+    mKey(x + 70, y + 114, yesW, 44, 12, L.meetYes, { s: 19, lit: 1, press });
+    mKey(x + 70 + yesW + 14, y + 114, noW, 44, 12, L.meetNo, { s: 19, dim: true });
+    ctx.restore();
+  }
+  // Läuft
+  const ra = run * (1 - saved);
+  if (ra > 0.01) {
+    ctx.save(); ctx.globalAlpha *= ra;
+    led(x + 40, y + 46, 0.6 + 0.4 * Math.sin(t * 5) ** 2, 7);
+    tx(L.meetRec, x + 62, y + 54, { s: 22, w: 700 });
+    // Zeitraffer: 00:00 → 47:12
+    const secs = Math.floor(lerp(0, 47 * 60 + 12, E.ioS(seg(t, TL.mClick + 0.4, TL.mStop - 0.3))));
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0'), ss = String(secs % 60).padStart(2, '0');
+    tx(`${mm}:${ss}`, x + 62, y + 88, { s: 20, w: 500, f: 'mono', c: C.mute });
+    for (let i = 0; i < 14; i++) {
+      const l = 0.25 + 0.75 * vn(t * 7 + i * 1.3);
+      const hh = 6 + 26 * l;
+      fillRR(x + 186 + i * 9, y + 80 - hh / 2, 4, hh, 2, i < 10 ? '#E8E6EA' : C.live);
+    }
+    const sw = mw(L.stop, 19, 600) + 40;
+    mKey(x + w - 24 - sw, y + 36, sw, 44, 12, L.stop, { s: 19, press: pressAt(t, TL.mStop, TL.mStop + 0.12) });
+    ctx.restore();
+  }
+  if (saved > 0.01) {
+    ctx.save(); ctx.globalAlpha *= saved;
+    icon('check', x + 40, y + 48, 26, C.live, { lw: 2.4 });
+    tx(L.meetSaved, x + 70, y + 46, { s: 22, w: 700 });
+    tx(L.protTitle + ' · ' + L.protMeta, x + 70, y + 74, { s: 17, w: 400, c: C.mute });
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+const PROT = { x: 820, y: 150, w: 680, h: 640 };
+function protocolWindow(a, dx) {
+  if (a <= 0) return;
+  const { x, y, w, h } = PROT;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(dx, 0);
+  windowChrome(x, y, w, h, null, { bg: '#1D1D21' });
+  const lx = x + 44;
+  tx(L.protTitle, lx, y + 108, { s: 34, w: 700, f: 'disp' });
+  tx(L.protMeta, lx, y + 140, { s: 18, w: 500, c: C.mute });
+  const row = (i, d) => E.oC(seg(t, TL.mProt + 0.4 + i * 0.12, TL.mProt + 0.8 + i * 0.12)) * d;
+  let yy = y + 188, i = 0;
+  tx(L.protSum, lx, yy, { s: 16, w: 700, f: 'mono', ls: 3, c: C.live, a: row(i++, 1) }); yy += 34;
+  L.protSumItems.forEach(s => { const p = row(i++, 1); ctx.fillStyle = `rgba(243,240,236,${0.7 * p})`; ctx.beginPath(); ctx.arc(lx + 6, yy - 7, 3.5, 0, Math.PI * 2); ctx.fill(); tx(s, lx + 22, yy, { s: 21, w: 400, a: p }); yy += 34; });
+  yy += 14;
+  tx(L.protNext, lx, yy, { s: 16, w: 700, f: 'mono', ls: 3, c: C.live, a: row(i++, 1) }); yy += 34;
+  L.protNextItems.forEach(s => { const p = row(i++, 1); ctx.save(); ctx.globalAlpha *= p; strokeRR(lx, yy - 19, 20, 20, 5, 'rgba(255,255,255,0.35)', 1.6); ctx.restore(); tx(s, lx + 32, yy, { s: 21, w: 400, a: p }); yy += 34; });
+  yy += 14;
+  tx(L.protLog, lx, yy, { s: 16, w: 700, f: 'mono', ls: 3, c: C.live, a: row(i++, 1) }); yy += 36;
+  L.protLines.forEach((s, k) => {
+    const p = row(i++, 1), col = k === 0 ? 'rgb(255,140,90)' : 'rgb(154,140,245)';
+    tx(L.spk[k], lx, yy, { s: 18, w: 700, c: col, a: p });
+    tx(s, lx + mw(L.spk[k], 18, 700) + 14, yy, { s: 20, w: 400, c: '#D8D5DC', a: p });
+    yy += 34;
+  });
+  ctx.restore();
+}
+function sceneMeeting() {
+  const a = sceneA(TL.mIn, TL.mOut, 0.5, 0.5);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a;
+  const back = E.ioC(seg(t, TL.mProt, TL.mProt + 0.6));
+  callWindow(1 - 0.45 * back);
+  const ca = E.oC(seg(t, TL.mCard, TL.mCard + 0.45)) * (1 - E.ioC(seg(t, TL.mProt + 0.2, TL.mProt + 0.6)));
+  ctx.save(); ctx.translate((1 - E.oC(seg(t, TL.mCard, TL.mCard + 0.5))) * 40, 0); meetCard(ca); ctx.restore();
+  const pa = E.oC(seg(t, TL.mProt, TL.mProt + 0.6));
+  protocolWindow(pa, (1 - pa) * 60);
+  // Zeiger klickt „Mitschneiden“, später „Stoppen“
+  const cuA = vis(t, TL.mCard + 0.4, TL.mStop + 0.5, 0.3, 0.3);
+  const yesX = MCARD.x + 70 + (mw(L.meetYes, 19, 600) + 44) / 2, stopX = MCARD.x + MCARD.w - 24 - (mw(L.stop, 19, 600) + 40) / 2;
+  const p = path([[TL.mCard + 0.4, 820, 640], [TL.mClick - 0.1, yesX, MCARD.y + 140], [TL.mClick + 0.8, yesX + 40, MCARD.y + 240], [TL.mStop - 0.5, stopX - 30, MCARD.y + 200], [TL.mStop - 0.1, stopX, MCARD.y + 62]]);
+  mouseCursor(p.x, p.y, Math.max(pressAt(t, TL.mClick, TL.mClick + 0.08), pressAt(t, TL.mStop, TL.mStop + 0.08)), cuA);
+  ctx.restore();
+}
+
+/* ---------- 5 · Dateien ---------- */
+const SW = { x: 190, y: 92, w: 1220, h: 720 };
+function sceneFiles() {
+  const a = sceneA(TL.fIn, TL.fOut, 0.5, 0.5);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a;
+  const { cx, cy, cw } = shoutWindow(SW.x, SW.y, SW.w, SW.h, 'navFiles', L);
+  const px = cx + 44;
+  tx(L.filesTitle, px, cy + 78, { s: 36, w: 700, f: 'disp' });
+  icon('lock', px + 10, cy + 108, 16, C.mute);
+  tx(L.filesNote, px + 26, cy + 114, { s: 17, w: 400, c: C.mute });
+  // Ablagefläche
+  const dx = px, dy = cy + 140, dw = cw - 88, dh = 200;
+  const drop = E.oC(seg(t, TL.fDrop - 0.5, TL.fDrop)) * (1 - E.ioC(seg(t, TL.fDrop + 0.2, TL.fDrop + 0.9)));
+  mWell(dx, dy, dw, dh, 18);
+  ctx.save(); ctx.setLineDash([10, 9]); strokeRR(dx + 14, dy + 14, dw - 28, dh - 28, 12, drop > 0 ? `rgba(255,96,40,${0.4 + 0.5 * drop})` : 'rgba(255,255,255,0.12)', 1.6); ctx.restore();
+  if (drop > 0) litRim(dx, dy, dw, dh, 18, drop * 0.8);
+  icon('wave', dx + dw / 2, dy + 74, 34, drop > 0.3 ? C.live : C.mute, { lw: 2 });
+  tx(L.drop, dx + dw / 2, dy + 128, { s: 22, w: 600, al: 'center' });
+  tx(L.dropSub, dx + dw / 2, dy + 158, { s: 17, w: 400, c: C.mute, al: 'center' });
+  // Auftrag
+  const ja = E.oC(seg(t, TL.fJob, TL.fJob + 0.4));
+  if (ja > 0) {
+    const jy = dy + dh + 30;
+    tx(L.jobs, px, jy + 4, { s: 16, w: 700, f: 'mono', ls: 3, c: C.mute, a: ja });
+    ctx.save(); ctx.globalAlpha *= ja;
+    mCard(px, jy + 20, dw, 300, 16);
+    icon('doc', px + 36, jy + 62, 26, C.live);
+    tx(L.fileName, px + 62, jy + 68, { s: 21, w: 600 });
+    tx(L.fileLen, px + 62 + mw(L.fileName, 21, 600) + 14, jy + 68, { s: 18, w: 500, f: 'mono', c: C.mute });
+    const prog = E.ioS(seg(t, TL.fJob + 0.3, TL.fDone));
+    const bw = 260, bx = px + dw - 36 - bw;
+    if (t < TL.fDone + 0.1) {
+      mWell(bx, jy + 52, bw, 14, 7);
+      ctx.save(); ctx.shadowColor = 'rgba(255,74,10,0.6)'; ctx.shadowBlur = 8; fillRR(bx + 2, jy + 54, (bw - 4) * prog, 10, 5, C.live); ctx.restore();
+    } else {
+      const dp = E.oB(seg(t, TL.fDone + 0.1, TL.fDone + 0.5));
+      icon('check', px + dw - 120, jy + 60, 22 * clamp(dp, 0, 1.2), C.live, { lw: 2.6 });
+      tx(L.jobDone, px + dw - 100, jy + 67, { s: 19, w: 600, a: clamp(dp) });
+    }
+    ctx.fillStyle = C.hair; ctx.fillRect(px + 24, jy + 92, dw - 48, 1);
+    L.fileText.forEach((ln, i) => {
+      const p = E.oC(seg(t, TL.fDone + 0.2 + i * 0.25, TL.fDone + 0.6 + i * 0.25));
+      const spk = i === 0 ? 0 : 1;
+      if (i !== 2) tx(L.spk[spk], px + 36, jy + 136 + i * 40, { s: 16, w: 700, c: spk ? 'rgb(154,140,245)' : 'rgb(255,140,90)', a: p });
+      tx(ln, px + 160, jy + 136 + i * 40, { s: 20, w: 400, c: '#D8D5DC', a: p });
+    });
+    ctx.restore();
+  }
+  ctx.restore();
+  // Datei wird hineingezogen
+  const fa = vis(t, TL.fDrag0 - 0.2, TL.fDrop + 0.25, 0.3, 0.2);
+  if (fa > 0) {
+    const p = path([[TL.fDrag0, 1500, 720], [TL.fDrop, SW.x + 252 + (SW.w - 252) / 2 - 20, SW.y + 290]]);
+    ctx.save(); ctx.globalAlpha *= a * fa;
+    shadowed(() => fillRR(p.x - 44, p.y - 54, 88, 108, 12, '#2F3236'), 30, 12, 0.6);
+    fillRR(p.x - 44, p.y - 54, 88, 108, 12, vgrad(p.y - 54, p.y + 54, '#3C3F44', '#2B2D31'));
+    icon('wave', p.x, p.y - 8, 34, C.live, { lw: 2 });
+    tx('M4A', p.x, p.y + 34, { s: 15, w: 700, f: 'mono', c: C.mute, al: 'center' });
+    ctx.restore();
+    mouseCursor(p.x + 30, p.y + 30, 0.4, a * fa);
+  }
+}
+
+/* ---------- 6 · Wörterbuch ---------- */
+const DW = { x: 300, y: 130, w: 1000, h: 470 };
+function sceneDictionary() {
+  const a = sceneA(TL.wIn, TL.wOut, 0.5, 0.5);
+  if (a <= 0) return;
+  const { x, y, w, h } = DW;
+  ctx.save(); ctx.globalAlpha *= a;
+  windowChrome(x, y, w, h, null, { bg: '#1D1D21' });
+  tx(L.noteTitle, x + 50, y + 110, { s: 34, w: 700, f: 'disp' });
+  const s = 28, lx = x + 50, ly = y + 180;
+  // Zeile 1: falsches Wort wird markiert und neu getippt
+  tx(L.dictLine1a, lx, ly, { s, w: 400 });
+  const wx = lx + mw(L.dictLine1a, s, 400);
+  const sel = E.oC(seg(t, TL.wSel, TL.wSel + 0.4)) * (t < TL.wType0 ? 1 : 0);
+  let word = L.dictWrong;
+  if (t >= TL.wType0) {
+    const n = Math.floor(L.dictRight.length * seg(t, TL.wType0, TL.wType1) + 0.0001);
+    word = L.dictRight.slice(0, n);
+  }
+  const ww = mw(t < TL.wType0 ? L.dictWrong : word, s, 400);
+  if (sel > 0) fillRR(wx - 3, ly - 30, mw(L.dictWrong, s, 400) * sel + 6, 40, 6, 'rgba(255,74,10,0.3)');
+  tx(word, wx, ly, { s, w: 400 });
+  // gestrichelte Wellenlinie unter dem falschen Wort
+  if (t < TL.wSel) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,90,60,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= ww; i += 2) ctx.lineTo(wx + i, ly + 8 + Math.sin(i / 3) * 2);
+    ctx.stroke(); ctx.restore();
+  }
+  const typing = t >= TL.wType0 && t < TL.wType1 + 0.6;
+  if (typing) caret(wx + ww + 3, ly + 4, 32, 1, false);
+  const restX = t < TL.wType0 ? wx + mw(L.dictWrong, s, 400) : wx + ww;
+  tx(L.dictLine1b, restX, ly, { s, w: 400 });
+  // Zeile 2: neues Diktat schreibt den Namen gleich richtig
+  if (t >= TL.wIns) {
+    const ly2 = ly + 56;
+    font(s, 400);
+    const words = L.dictSpoken; let x2 = lx;
+    const disp = words.map((q, i) => i === 0 ? q[0].toUpperCase() + q.slice(1) : q);
+    disp.forEach((q, i) => {
+      const k = i * 0.05, p = E.oC(seg(t, TL.wIns + k, TL.wIns + k + 0.3));
+      const isName = q.replace(/[.,]/g, '') === L.dictRight;
+      tx(q + (i === disp.length - 1 ? '.' : ''), x2, ly2 + (1 - p) * 6, { s, w: isName ? 600 : 400, c: isName ? C.ink : C.ink, a: p });
+      if (isName) {
+        const g = vis(t, TL.wIns + 0.3, TL.wOut, 0.3, 0.4);
+        ctx.save(); ctx.shadowColor = 'rgba(255,74,10,0.8)'; ctx.shadowBlur = 8;
+        ctx.fillStyle = `rgba(255,96,40,${g})`; ctx.fillRect(x2, ly2 + 9, mw(q, s, 600), 2.5); ctx.restore();
+      }
+      x2 += mw(q + ' ', s, isName ? 600 : 400);
+    });
+  }
+  ctx.restore();
+  // Hinweis „Ins Wörterbuch gelernt“
+  const ta = vis(t, TL.wToast, TL.wOut - 0.2, 0.35, 0.4);
+  notice('book', `${L.learned} · ${L.dictRight}`, null, ta * a, (1 - E.oC(seg(t, TL.wToast, TL.wToast + 0.4))) * 30);
+  // Diktat mit Pille
+  const live = E.oC(seg(t, TL.wOn + 0.05, TL.wOn + 0.3)) * (1 - E.iC(seg(t, TL.wOff, TL.wOff + 0.2)));
+  pill(PILL.x, PILL.y, { a: live * a, mode: 'live', level: 0.5 + 0.5 * vn(t * 3), words: spokenWords(L.dictSpoken, TL.wOn + 0.3, TL.wOff - 0.1) });
+  pill(PILL.x, PILL.y, { a: vis(t, TL.wOff + 0.15, TL.wIns + 0.1, 0.15, 0.2) * a, mode: 'processing' });
+  keysScene(KEYS.dictate, TL.wOn - 0.6, TL.wOff + 0.6, [[TL.wOn, TL.wOff]], [[L.hold, TL.wOn - 0.1, TL.wOff + 0.2]]);
+}
+
+/* ---------- 7 · Notizen: Eingang und Scratchpad ---------- */
+const PAD = { x: 1030, y: 92, w: 500, h: 660 };
+function padPanel(a, dx) {
+  if (a <= 0) return;
+  const { x, y, w, h } = PAD;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(dx, 0);
+  shadowed(() => fillRR(x, y, w, h, 20, C.win), 80, 30, 0.7);
+  fillRR(x, y, w, h, 20, vgrad(y, y + h, C.win, C.winLow));
+  strokeRR(x, y, w, h, 20, 'rgba(255,255,255,0.10)', 1.5);
+  trafficLights(x + 26, y + 30);
+  // Reiter als Tasten in Fassungen
+  let tx0 = x + 100;
+  L.padTabs.forEach((tb, i) => {
+    const tw = mw(tb, 17, i === 0 ? 600 : 500) + 30;
+    mKey(tx0, y + 14, tw, 34, 10, tb, { s: 17, lit: i === 0 ? 1 : 0, dim: i !== 0 });
+    tx0 += tw + 14;
+  });
+  const lx = x + 30;
+  tx(L.padToday, lx, y + 104, { s: 15, w: 700, f: 'mono', ls: 3, c: C.mute });
+  L.padItems.forEach((it, i) => {
+    const iy = y + 122 + i * 92 + (i > 0 ? 40 : 0);
+    if (i === 1) tx(L.padEarlier, lx, iy - 18, { s: 15, w: 700, f: 'mono', ls: 3, c: C.mute });
+    const fresh = i === 0 ? vis(t, TL.nPanel + 0.3, TL.nOut, 0.3, 0.4) : 0;
+    const p = E.oC(seg(t, TL.nPanel + 0.2 + i * 0.1, TL.nPanel + 0.6 + i * 0.1));
+    ctx.save(); ctx.globalAlpha *= p;
+    mCard(lx, iy, w - 60, 76, 14);
+    if (fresh > 0) litRim(lx, iy, w - 60, 76, 14, fresh * 0.8);
+    icon(i === 0 ? 'mic' : 'edit', lx + 30, iy + 38, 20, i === 0 ? C.live : C.mute);
+    const lay = layoutLines(it, w - 140, 19, i === 0 ? 600 : 400, 26);
+    lay.rows.slice(0, 2).forEach((r, k) => tx(r.text, lx + 56, iy + 32 + k * 26 + (lay.rows.length === 1 ? 12 : 0), { s: 19, w: i === 0 ? 600 : 400 }));
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function sceneNotes() {
+  const a = sceneA(TL.nIn, TL.endCard + 0.3, 0.5, 0.5);
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= a;
+  // dezentes Fenster dahinter
+  windowChrome(150, 120, 820, 520, null, { bg: '#1A1A1E' });
+  [0, 1, 2, 3, 4].forEach(i => fillRR(200, 210 + i * 52, [520, 640, 460, 600, 380][i], 16, 8, 'rgba(255,255,255,0.05)'));
+  const pa = E.oC(seg(t, TL.nPanel, TL.nPanel + 0.55));
+  padPanel(pa, (1 - pa) * 56);
+  ctx.restore();
+  const live = E.oC(seg(t, TL.nOn + 0.05, TL.nOn + 0.3)) * (1 - E.iC(seg(t, TL.nOff, TL.nOff + 0.2)));
+  pill(PILL.x, PILL.y, { a: live * a, mode: 'live', level: 0.5 + 0.5 * vn(t * 3.3), words: spokenWords(L.inboxSpoken, TL.nOn + 0.3, TL.nOff - 0.1) });
+  const ta = vis(t, TL.nToast, TL.nPanel + 0.2, 0.3, 0.3);
+  notice('edit', L.toast, L.toastAction, ta * a, (1 - E.oC(seg(t, TL.nToast, TL.nToast + 0.4))) * 30);
+  keysScene(KEYS.inbox, TL.nKeysIn, TL.nOff + 0.4, [[TL.nOn, TL.nOff]], [[L.hold, TL.nOn - 0.1, TL.nOff + 0.2]]);
+  keysScene(KEYS.pad, TL.nPadKeysIn, TL.nTap + 1.2, [[TL.nTap, TL.nTap + 0.14]], [[L.tap, TL.nTap - 0.1, TL.nTap + 0.9]]);
+}
+
+/* ---------- 8 · Abschluss ---------- */
+function endCard() {
+  const a0 = E.ioC(seg(t, TL.endCard + 0.35, TL.endCard + 0.9));
+  if (a0 <= 0) return;
+  glow(800, 470, 640, 0.07 * a0);
+  const st = i => E.oC(seg(t, TL.endCard + 0.45 + i * 0.16, TL.endCard + 1.05 + i * 0.16));
+  brand(800, 220 - (1 - st(0)) * 12, 36, st(0));
+  tx(L.endTitle, 800, 312 - (1 - st(0)) * 12, { s: 66, w: 700, f: 'disp', al: 'center', a: st(0) });
+  const rows = L.endRows(KEYS), size = 72;
+  const capsW = Math.max(...rows.map(([k]) => Math.min(460, rowWidth(k, size, 12))));
+  const textW = Math.max(...rows.map(([, l]) => mw(l, 30, 500)));
+  const colX = 800 - (capsW + 44 + textW) / 2 + capsW;
+  rows.forEach(([k, label], i) => {
+    const p = st(i + 1), cy = 440 + i * 112;
+    const rw = rowWidth(k, size, 12), sc = Math.min(1, 460 / rw);
+    ctx.save(); ctx.globalAlpha *= p; ctx.translate(0, (1 - p) * 14);
+    ctx.save(); ctx.translate(colX, cy); ctx.scale(sc, sc); keyRow(k, -rw, 0, size, 0, 12); ctx.restore();
+    tx(label, colX + 44, cy + 10, { s: 30, w: 500 });
+    ctx.restore();
+  });
+  tx(L.endFoot, 800, 800, { s: 24, w: 500, c: C.mute, al: 'center', a: st(5) });
+}
+
+/* ---------- Menüleiste je Szene ---------- */
+function menuForScene() {
+  const app = t < TL.rIn ? [L.mailApp, L.mailMenus] : t < TL.mIn ? [L.notesApp, L.notesMenus] : t < TL.fIn ? [L.callApp, L.callMenus]
+    : t < TL.wIn ? [L.shoutApp, L.shoutMenus] : [L.notesApp, L.notesMenus];
+  const edges = [TL.rIn, TL.mIn, TL.fIn, TL.wIn];
+  let k = 1; for (const e of edges) k = Math.min(k, Math.abs(t - e) / 0.3);
+  const rec = Math.max(
+    E.oC(seg(t, TL.dOn, TL.dOn + 0.2)) * (1 - seg(t, TL.dOff, TL.dOff + 0.3)),
+    E.oC(seg(t, TL.mClick, TL.mClick + 0.3)) * (1 - seg(t, TL.mStop, TL.mStop + 0.3)),
+    E.oC(seg(t, TL.wOn, TL.wOn + 0.2)) * (1 - seg(t, TL.wOff, TL.wOff + 0.3)),
+    E.oC(seg(t, TL.nOn, TL.nOn + 0.2)) * (1 - seg(t, TL.nOff, TL.nOff + 0.3)));
+  menuBar(app[0], app[1], rec, clamp(k));
+}
+
+/* ---------- Bild ---------- */
+function render() {
+  titleScene();
+  const sIn = E.ioC(seg(t, TL.screenIn, TL.screenIn + 0.7));
+  const sOut = E.ioC(seg(t, TL.endCard, TL.endCard + 0.55));
+  const sa = sIn * (1 - sOut);
+  if (sa > 0) {
+    screenBase(sa, lerp(0.97, 1, sIn) * lerp(1, 0.97, sOut));
+    menuForScene();
+    if (t < TL.cOut + 0.5) sceneDictate();
+    sceneClean();
+    sceneRewrite();
+    sceneMeeting();
+    sceneFiles();
+    sceneDictionary();
+    sceneNotes();
+    screenEnd();
+  }
+  endCard();
+  captions(CAPTIONS, CAP);
+}
+
+/* ---------- Ton ---------- */
+function score(S) {
+  S.music('onboarding', 0, DUR, { db: -8, fadeIn: 1.5, fadeOut: 3, duck: [[TL.dIns, -4], [TL.endCard + 0.5, -3, 1.2]] });
+  S.note(0.25, 84, -10);                                        // Titel
+  S.sweep(TL.screenIn + 0.3, -4);
+  // 1 · Diktieren
+  S.key(TL.dOn - 0.02); S.listenOn(TL.dOn + 0.1);
+  S.key(TL.dOff, true); S.listenOff(TL.dOff + 0.12);
+  S.inserted(TL.dIns);
+  // 2 · Aufräumen
+  S.swoosh(TL.cIn + 0.35, -3);
+  L.tokens.forEach((_, i) => { if (i % 2 === 0) S.tick(TL.cIn + 0.5 + i * 0.12, -10); });
+  L.tokens.forEach(([, k], i) => { if (k === 'f') S.sfx('tock', TL.cStrike + 0.05 * i, { db: -4 }); });
+  S.chime(TL.cWrite, [76, 79, 84], 0.12, -10);
+  L.commands.forEach((_, i) => S.pop(TL.cCmds + i * 0.12 + 0.15, -4));
+  S.swoosh(TL.cOut, -6);
+  // 3 · Umformen
+  S.mouse(TL.rSel0); S.mouse(TL.rSel1 + 0.02);
+  S.key(TL.rTap - 0.02); S.key(TL.rTap + 0.14, true);
+  S.pop(TL.rBar + 0.03, -3);
+  S.tick(TL.rBar + 0.7, -6); S.mouse(TL.rPick);
+  S.chime(TL.rDone, [72, 76, 79, 84], 0.09, -10);
+  S.pop(TL.rDone + 0.25, -6);
+  // 4 · Meeting
+  S.sweep(TL.mIn + 0.2, -6);
+  S.pop(TL.mCard + 0.05, -2); S.note(TL.mCard + 0.1, 81, -12);
+  S.mouse(TL.mClick); S.land(TL.mClick + 0.05, -2); S.note(TL.mClick + 0.1, 67, -10);
+  S.mouse(TL.mStop); S.listenOff(TL.mStop + 0.1);
+  S.swoosh(TL.mProt + 0.3, -5);
+  [0, 1, 2, 3, 4, 5, 6].forEach(i => S.tick(TL.mProt + 0.4 + i * 0.12 * 1.6, -12));
+  // 5 · Dateien
+  S.sweep(TL.fIn + 0.2, -6);
+  S.swoosh(TL.fDrop - 0.2, -8); S.land(TL.fDrop, 0);
+  S.pop(TL.fJob + 0.1, -6);
+  S.chime(TL.fDone + 0.1, [79, 84, 88], 0.09, -10);
+  // 6 · Wörterbuch
+  S.mouse(TL.wSel);
+  for (let i = 0; i < L.dictRight.length; i++) S.key(TL.wType0 + (i + 0.5) * (TL.wType1 - TL.wType0) / L.dictRight.length);
+  S.pop(TL.wToast + 0.05, -2); S.note(TL.wToast + 0.12, 88, -12);
+  S.key(TL.wOn - 0.02); S.listenOn(TL.wOn + 0.1);
+  S.key(TL.wOff, true); S.inserted(TL.wIns);
+  // 7 · Notizen
+  S.key(TL.nOn - 0.02); S.listenOn(TL.nOn + 0.1);
+  S.key(TL.nOff, true);
+  S.pop(TL.nToast + 0.05, -2); S.note(TL.nToast + 0.12, 84, -12);
+  S.key(TL.nTap - 0.02); S.key(TL.nTap + 0.14, true);
+  S.swoosh(TL.nPanel + 0.2, -3);
+  [0, 1, 2].forEach(i => S.tick(TL.nPanel + 0.3 + i * 0.1, -10));
+  // 8 · Abschluss
+  S.sweep(TL.endCard + 0.2, -5);
+  S.hit(TL.endCard + 0.5, -2);
+  [1, 2, 3].forEach(i => S.pop(TL.endCard + 0.45 + i * 0.16 + 0.1, -8));
+}
+
+startExplainer({
+  dur: DUR, aria: L.aria, render, score,
+  prepare() {
+    written1 = layoutLines(L.written1, MAILW.w - 80, 26, 400, 40);
+    cleanLay = layoutLines(L.clean, (CMP.w - 120) / 2 - 30, 29, 500, 48);
+    roughLay = layoutLines(L.rough, EDW.w - 100, 27, 400, 44);
+    mailLay = layoutLines(L.mail, EDW.w - 100, 27, 400, 44);
+  }
+});
+})();
+</script>
+</html>

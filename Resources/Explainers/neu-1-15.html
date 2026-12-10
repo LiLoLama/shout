@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shout. – Neu in 1.15</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0B0B0E; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; }
+</style>
+<canvas id="cv" width="1600" height="1000" role="img"></canvas>
+<script src="sounds.js"></script>
+<script src="music-neu.js"></script>
+<script src="kit.js"></script>
+<script>
+/* ====================================================================
+   „Neu in shout. 1.15“ — die fünf Neuerungen (~43 s)
+   Transcribe 2 · Live-Text · Umformen · Neuer Look · Absturzfeste Mitschnitte
+   ==================================================================== */
+(() => {
+const DUR = 43;
+
+const TEXT = {
+  de: {
+    aria: 'Neu in shout. 1.15',
+    titleNew: 'Neu in', titleVer: '1.15', sub: 'Fünf Dinge, die sich lohnen.',
+    num: ['01', '02', '03', '04', '05'],
+    h1: 'Transcribe 2', s1: 'Viel schneller fertig.',
+    laneA: 'Whisper', laneAsub: 'mit Aufbereitung', laneB: 'Transcribe 2', laneBsub: 'sauber ab Werk',
+    stepRec: 'Erkennen', stepClean: 'Aufbereiten',
+    result: 'Können wir das Treffen auf Donnerstag verschieben?',
+    enables: 'Macht Live-Text möglich',
+    badge: 'Lokal · Nano 0,5 GB · Voll 4 GB',
+    h2: 'Live-Text', s2: 'Du siehst schon beim Sprechen, was ankommt.',
+    live: 'ich schicke dir die Unterlagen gleich nach dem Termin rüber'.split(' '),
+    h3: 'Umformen in jeder App', s3: k => `Markieren, ${k}, fertig.`,
+    rough: 'bin morgen nicht da, termin mit studio nord bitte auf freitag, unterlagen liegen im ordner',
+    barHead: 'Markierung · 88 Zeichen',
+    barItems: ['Aufräumen', 'Als Mail', 'Zusammenfassen', 'To-do-Liste', 'Ins Englische'],
+    pickIdx: 3,
+    todos: ['☐ Termin mit Studio Nord auf Freitag legen', '☐ Unterlagen aus dem Ordner weitergeben', '☐ Abwesenheit morgen eintragen'],
+    done: 'To-do-Liste erstellt', undo: 'Rückgängig', tap: 'ANTIPPEN',
+    h4: 'Neuer Look', s4: 'Aufgeräumte Einstellungen, kürzere Texte.',
+    navRec: 'Aufnahme & Text', navPill: 'Pille', navRewrite: 'Umformen', navMeeting: 'Meeting',
+    navFiles: 'Dateien', navNotes: 'Notizen', navDict: 'Wörterbuch',
+    navHistory: 'Verlauf', navStats: 'Statistik', navModels: 'Modelle', navGeneral: 'Allgemein', navNews: 'Neuigkeiten',
+    pages: {
+      navRec: [['Aufnahme', [['Taste', 'rechte ⌥'], ['Art', 'Halten']]], ['Text', [['Aufräumen', 1], ['Sprachbefehle', 1]]]],
+      navPill: [['Stil', [['Live-Text', 1], ['Pegel', 0]]], ['Position', [['Unten mittig', 'seg']]]],
+      navRewrite: [['Wege', [['Umformen-Taste', '⌃⌥U'], ['An der Pille', 1], ['Per Diktat', 1]]]],
+      navMeeting: [['Meeting erkennen', [['Automatisch fragen', 1], ['Quelle', 'Beides']]]]
+    },
+    h5: 'Absturzfeste Mitschnitte', s5: 'Stürzt der Mac ab, bleibt das Meeting erhalten.',
+    rec: 'Wird mitgeschnitten', meetFile: 'Wochenplanung', saved: 'Bis zum Absturz gesichert', fileLen: '32:05',
+    endTitle: 'Jetzt in shout. 1.15',
+    endList: ['Transcribe 2', 'Live-Text', 'Umformen in jeder App', 'Neuer Look', 'Absturzfeste Mitschnitte']
+  },
+  en: {
+    aria: 'New in shout. 1.15',
+    titleNew: 'New in', titleVer: '1.15', sub: 'Five things worth knowing.',
+    num: ['01', '02', '03', '04', '05'],
+    h1: 'Transcribe 2', s1: 'Done much sooner.',
+    laneA: 'Whisper', laneAsub: 'with cleanup', laneB: 'Transcribe 2', laneBsub: 'clean out of the box',
+    stepRec: 'Recognize', stepClean: 'Clean up',
+    result: 'Can we move the meeting to Thursday?',
+    enables: 'Makes live text possible',
+    badge: 'On device · Nano 0.5 GB · Full 4 GB',
+    h2: 'Live text', s2: 'See what lands while you are still speaking.',
+    live: 'I will send you the documents right after the meeting'.split(' '),
+    h3: 'Rewrite in any app', s3: k => `Select, ${k}, done.`,
+    rough: 'out tomorrow, please move the studio north meeting to friday, documents are in the folder',
+    barHead: 'Selection · 88 characters',
+    barItems: ['Clean up', 'As email', 'Summarize', 'To-do list', 'To English'],
+    pickIdx: 3,
+    todos: ['☐ Move the Studio North meeting to Friday', '☐ Share the documents from the folder', '☐ Mark tomorrow as out of office'],
+    done: 'To-do list created', undo: 'Undo', tap: 'TAP',
+    h4: 'A new look', s4: 'Tidier settings, shorter copy.',
+    navRec: 'Recording & Text', navPill: 'Pill', navRewrite: 'Rewrite', navMeeting: 'Meeting',
+    navFiles: 'Files', navNotes: 'Notes', navDict: 'Dictionary',
+    navHistory: 'History', navStats: 'Statistics', navModels: 'Models', navGeneral: 'General', navNews: 'What’s New',
+    pages: {
+      navRec: [['Recording', [['Key', 'right ⌥'], ['Mode', 'Hold']]], ['Text', [['Clean up', 1], ['Voice commands', 1]]]],
+      navPill: [['Style', [['Live text', 1], ['Level', 0]]], ['Position', [['Bottom center', 'seg']]]],
+      navRewrite: [['Ways', [['Rewrite key', '⌃⌥U'], ['On the pill', 1], ['By dictation', 1]]]],
+      navMeeting: [['Detect meetings', [['Ask automatically', 1], ['Source', 'Both']]]]
+    },
+    h5: 'Crash-proof recordings', s5: 'If your Mac crashes, the meeting survives.',
+    rec: 'Recording', meetFile: 'Weekly planning', saved: 'Saved up to the crash', fileLen: '32:05',
+    endTitle: 'Now in shout. 1.15',
+    endList: ['Transcribe 2', 'Live text', 'Rewrite in any app', 'A new look', 'Crash-proof recordings']
+  }
+};
+const L = TEXT[LANG];
+
+const TL = {
+  titleOut: 2.6,
+  a1: 3.0, go: 4.3, bRec: 5.5, aRec: 5.5, aClean: 8.1, enab: 9.0, a1Out: 11.0,
+  a2: 11.2, a2On: 12.4, a2Off: 17.0, a2Out: 18.0,
+  a3: 18.2, sel0: 19.0, sel1: 19.8, tap: 20.4, bar: 20.6, pick: 21.8, doneT: 22.9, a3Out: 26.6,
+  a4: 26.8, a4Out: 33.4,
+  a5: 33.6, crash: 36.0, back: 36.9, a5Out: 40.2,
+  endCard: 40.2
+};
+
+/* ---------- Kapitelkopf: Nummer, Titel, Untertitel ---------- */
+function head(i, a0, a1, title, sub) {
+  const a = vis(t, a0, a1, 0.5, 0.45);
+  if (a <= 0) return;
+  const dy = (1 - E.oC(seg(t, a0, a0 + 0.6))) * 12;
+  tx(L.num[i], 112, 132 + dy, { s: 20, w: 700, f: 'mono', ls: 4, c: C.live, a });
+  tx(title, 112, 196 + dy, { s: 58, w: 700, f: 'disp', a });
+  tx(sub, 112, 244 + dy, { s: 28, w: 400, c: C.mute, a: a * E.oC(seg(t, a0 + 0.25, a0 + 0.8)) });
+}
+
+/* ---------- Titel ---------- */
+function titleScene() {
+  const out = E.ioC(seg(t, TL.titleOut, TL.titleOut + 0.5));
+  if (out >= 1) return;
+  const a = 1 - out, dy = -out * 24, ia = E.oC(seg(t, 0.1, 0.8));
+  glow(800, 470, 560, 0.09 * a);
+  brand(800, 380 + dy, 42, a * ia);
+  const s = 104, wN = mw(L.titleNew + ' ', s, 700, 'disp'), wV = mw(L.titleVer, s, 800, 'disp');
+  const x0 = 800 - (wN + wV) / 2;
+  tx(L.titleNew, x0, 500 + dy + (1 - ia) * 14, { s, w: 700, f: 'disp', a: a * ia });
+  tx(L.titleVer, x0 + wN, 500 + dy + (1 - ia) * 14, { s, w: 800, f: 'disp', c: C.live, a: a * ia, glow: 'rgba(255,74,10,0.55)', gb: 20 });
+  const sa = E.oC(seg(t, 0.5, 1.2));
+  tx(L.sub, 800, 572 + dy + (1 - sa) * 10, { s: 32, w: 400, c: C.mute, al: 'center', a: sa * a });
+}
+
+/* ---------- 1 · Transcribe 2: Tempo-Vergleich ---------- */
+// Zwei Bahnen starten gleichzeitig beim Loslassen der Taste. Whisper braucht
+// danach noch die Aufbereitung, Transcribe 2 liefert gleich sauberen Text.
+function lane(x, y, w, name, sub, good, steps, doneAt) {
+  tx(name, x + 40, y + 6, { s: 26, w: 700, c: good ? C.live : C.ink });
+  tx(sub, x + 40, y + 38, { s: 18, w: 400, c: C.mute });
+  const tx0 = x + 300, tw = 520;
+  mWell(tx0, y - 30, tw, 64, 32);
+  // Schritte als Abschnitte der Bahn, gefüllt im Takt
+  const span = (TL.aClean - TL.go);   // die lange Bahn füllt die ganze Breite
+  steps.forEach(([label, t0, t1]) => {
+    const sx = tx0 + 8 + (t0 - TL.go) / span * (tw - 16), ex = tx0 + 8 + (t1 - TL.go) / span * (tw - 16);
+    const p = seg(t, t0, t1);
+    if (p <= 0) return;
+    const cw = (ex - sx) * p, active = p < 1;
+    fillRR(sx, y - 22, Math.max(cw - 4, 10), 48, 24, active ? vgrad(y - 22, y + 26, '#3E4146', '#2E3034') : vgrad(y - 22, y + 26, '#36393D', '#2A2C30'));
+    if (active) litRim(sx, y - 22, Math.max(cw - 4, 10), 48, 24, 0.9);
+    ctx.save(); rr(sx, y - 22, Math.max(cw - 4, 10), 48, 24); ctx.clip();
+    tx(label, sx + 22, y + 9, { s: 18, w: 600, c: active ? C.ink : '#B9B6BE' });
+    ctx.restore();
+  });
+  // Ergebnis
+  const rx = tx0 + tw + 30, rw = x + w - 40 - rx;
+  const p = E.oC(seg(t, doneAt, doneAt + 0.4));
+  ctx.save(); ctx.globalAlpha *= p; ctx.translate((1 - p) * 16, 0);
+  mWell(rx, y - 30, rw, 64, 16);
+  icon('check', rx + 30, y + 2, 24, C.live, { lw: 2.6 });
+  const lay = layoutLines(L.result, rw - 70, 19, 500, 24);
+  lay.rows.slice(0, 2).forEach((r, k) => tx(r.text, rx + 54, y + 9 + (k - (lay.rows.length - 1) / 2) * 24, { s: 19, w: 500 }));
+  ctx.restore();
+  if (p > 0 && p < 1) litRim(rx, y - 30, rw, 64, 16, 1 - p);
+}
+function scene1() {
+  const a = vis(t, TL.a1, TL.a1Out, 0.5, 0.45);
+  if (a <= 0) return;
+  head(0, TL.a1, TL.a1Out, L.h1, L.s1);
+  const x = 112, y = 300, w = 1376, h = 470;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(0, (1 - E.oC(seg(t, TL.a1, TL.a1 + 0.7))) * 24);
+  mCard(x, y, w, h, 22);
+  // Startlinie: Taste losgelassen
+  const sx = x + 308, gl = vis(t, TL.go - 0.1, TL.go + 0.9, 0.1, 0.6);
+  ctx.save(); ctx.globalAlpha *= 0.35 + 0.65 * gl; ctx.fillStyle = C.live; ctx.fillRect(sx - 1, y + 40, 2, h - 150); ctx.restore();
+  lane(x, y + 120, w, L.laneA, L.laneAsub, false, [[L.stepRec, TL.go, TL.aRec], [L.stepClean, TL.aRec, TL.aClean]], TL.aClean);
+  lane(x, y + 250, w, L.laneB, L.laneBsub, true, [[L.stepRec, TL.go, TL.bRec]], TL.bRec);
+  // Was Transcribe 2 noch möglich macht, und das Abzeichen
+  const ea = E.oC(seg(t, TL.enab, TL.enab + 0.4));
+  ctx.save(); ctx.globalAlpha *= ea;
+  const ew = mw(L.enables, 18, 600) + 74;
+  mKey(x + 40, y + h - 70, ew, 40, 12, '', { lit: 1 });
+  icon('sparkles', x + 64, y + h - 50, 16, C.live);
+  tx(L.enables, x + 84, y + h - 43, { s: 18, w: 600 });
+  const bw = mw(L.badge, 17, 600) + 52;
+  mKey(x + w - 40 - bw, y + h - 70, bw, 40, 12, '', { s: 17 });
+  icon('lock', x + w - 40 - bw + 24, y + h - 50, 16, C.live);
+  tx(L.badge, x + w - 40 - bw + 40, y + h - 43, { s: 17, w: 600 });
+  ctx.restore();
+  ctx.restore();
+  keysScene(KEYS.dictate, TL.a1 + 0.4, TL.go + 0.9, [[TL.a1 + 0.9, TL.go]], [[LANG === 'en' ? 'RELEASE' : 'LOSLASSEN', TL.go - 0.4, TL.go + 0.8]], { x: 112, cy: 870, size: 70 });
+}
+
+/* ---------- 2 · Live-Text ---------- */
+function scene2() {
+  const a = vis(t, TL.a2, TL.a2Out, 0.5, 0.45);
+  if (a <= 0) return;
+  head(1, TL.a2, TL.a2Out, L.h2, L.s2);
+  ctx.save(); ctx.globalAlpha *= a;
+  // Fassung, in der die Pille ruht (wie auf der Pillen-Seite)
+  const cx = 800, cy = 560;
+  mWell(cx - 560, cy - 120, 1120, 240, 120, 1.2);
+  const live = E.oC(seg(t, TL.a2On, TL.a2On + 0.3)) * (1 - E.iC(seg(t, TL.a2Off, TL.a2Off + 0.25)));
+  glow(cx, cy, 520, 0.08 * live);
+  pill(cx, cy, { a: Math.max(0.0001, live), mode: 'live', S: 3.4, level: 0.5 + 0.5 * vn(t * 3), words: spokenWords(L.live, TL.a2On + 0.35, TL.a2Off - 0.1) });
+  if (live < 0.05) pill(cx, cy, { a: vis(t, TL.a2 + 0.2, TL.a2On + 0.1, 0.3, 0.1), mode: 'level', S: 3.4, level: 0.2 });
+  ctx.restore();
+  keysScene(KEYS.dictate, TL.a2 + 0.6, TL.a2Off + 0.5, [[TL.a2On, TL.a2Off]], [[LANG === 'en' ? 'HOLD' : 'HALTEN', TL.a2On - 0.1, TL.a2Off + 0.2]], { x: 112, cy: 840, size: 80 });
+}
+
+/* ---------- 3 · Umformen ---------- */
+const EDW = { x: 560, y: 300, w: 930, h: 470 };
+let roughLay = null;
+function scene3() {
+  const a = vis(t, TL.a3, TL.a3Out, 0.5, 0.45);
+  if (a <= 0) return;
+  head(2, TL.a3, TL.a3Out, L.h3, L.s3(KEYS.rewrite));
+  const { x, y, w, h } = EDW;
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate((1 - E.oC(seg(t, TL.a3, TL.a3 + 0.7))) * 40, 0);
+  windowChrome(x, y, w, h, null, { bg: '#1D1D21' });
+  const bx = x + 46, by = y + 84;
+  if (t < TL.doneT) {
+    const sel = seg(t, TL.sel0, TL.sel1), n = roughLay.rows.length, fade = 1 - E.ioC(seg(t, TL.pick + 0.2, TL.pick + 0.5));
+    roughLay.rows.forEach((r, i) => {
+      const k = clamp(sel * n - i);
+      if (k > 0) fillRR(bx - 4, by + r.y + 4, r.w * k + 8, 40, 6, `rgba(255,74,10,${0.26 * fade})`);
+      tx(r.text, bx, by + r.y + 34, { s: 27, w: 400, c: '#D8D5DC', a: fade });
+    });
+    if (t > TL.pick + 0.3) spinner(x + w / 2, y + h / 2, 20, vis(t, TL.pick + 0.3, TL.doneT, 0.2, 0.2));
+  } else {
+    L.todos.forEach((td, i) => {
+      const p = E.oC(seg(t, TL.doneT + i * 0.15, TL.doneT + 0.5 + i * 0.15));
+      strokeRR(bx, by + i * 56 + 14, 24, 24, 6, `rgba(255,96,40,${0.8 * p})`, 1.8);
+      tx(td.slice(2), bx + 40, by + i * 56 + 34 + (1 - p) * 8, { s: 27, w: 400, a: p });
+    });
+    const fl = vis(t, TL.doneT, TL.doneT + 1.4, 0.2, 0.9);
+    if (fl > 0) strokeRR(x - 2, y - 2, w + 4, h + 4, 16, `rgba(255,74,10,${0.5 * fl})`, 2.5);
+    const dn = vis(t, TL.doneT + 0.3, TL.a3Out, 0.35, 0.3);
+    if (dn > 0) {
+      ctx.save(); ctx.globalAlpha *= dn;
+      icon('check', x + 40, y + h - 40, 22, C.live, { lw: 2.4 });
+      tx(L.done, x + 62, y + h - 33, { s: 20, w: 500 });
+      tx(L.undo, x + w - 36, y + h - 33, { s: 20, w: 600, c: C.hot, al: 'right' });
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  // Leiste
+  const ba = E.oC(seg(t, TL.bar, TL.bar + 0.3)) * (1 - E.ioC(seg(t, TL.pick + 0.12, TL.pick + 0.35)));
+  if (ba > 0) {
+    const bw = 380, bh = 64 + L.barItems.length * 44 + 10, bxx = 140, byy = 340;
+    ctx.save(); ctx.globalAlpha *= a * ba; ctx.translate(0, (1 - ba) * 10);
+    shadowed(() => fillRR(bxx, byy, bw, bh, 18, '#26282B'), 50, 18, 0.65);
+    fillRR(bxx, byy, bw, bh, 18, vgrad(byy, byy + bh, '#34373B', '#25272A'));
+    strokeRR(bxx, byy, bw, bh, 18, 'rgba(255,255,255,0.10)', 1.5);
+    icon('wand', bxx + 34, byy + 34, 20, C.live);
+    tx(L.barHead, bxx + 56, byy + 41, { s: 17, w: 600, c: C.mute });
+    const hp = E.ioC(seg(t, TL.bar + 0.5, TL.pick - 0.2)) * L.pickIdx;
+    const yy = byy + 62 + hp * 44, press = pressAt(t, TL.pick, TL.pick + 0.1);
+    fillRR(bxx + 12, yy, bw - 24, 40, 10, vgrad(yy, yy + 40, '#43464B', '#33363A'));
+    litRim(bxx + 12, yy + press * 1.5, bw - 24, 40, 10, 0.6 + 0.4 * press);
+    L.barItems.forEach((it, i) => {
+      const on = Math.abs(hp - i) < 0.5;
+      tx(it, bxx + 34, byy + 62 + i * 44 + 27, { s: 20, w: on ? 600 : 400, c: on ? C.ink : '#C9C6CE' });
+      tx(String(i + 1), bxx + bw - 34, byy + 62 + i * 44 + 27, { s: 16, w: 500, f: 'mono', c: C.dim, al: 'right' });
+    });
+    ctx.restore();
+  }
+  keysScene(KEYS.rewrite, TL.sel1 - 0.4, TL.pick - 0.2, [[TL.tap, TL.tap + 0.14]], [[L.tap, TL.tap - 0.1, TL.tap + 0.8]], { x: 112, cy: 840, size: 80 });
+}
+
+/* ---------- 4 · Neuer Look ---------- */
+const SW = { x: 470, y: 280, w: 1020, h: 620 };
+const PAGES = ['navRec', 'navPill', 'navRewrite', 'navMeeting'];
+function scene4() {
+  const a = vis(t, TL.a4, TL.a4Out, 0.5, 0.45);
+  if (a <= 0) return;
+  head(3, TL.a4, TL.a4Out, L.h4, L.s4);
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate((1 - E.oC(seg(t, TL.a4, TL.a4 + 0.7))) * 40, 0);
+  const span = (TL.a4Out - 0.4 - (TL.a4 + 0.8)) / PAGES.length;
+  const idx = clamp(Math.floor((t - TL.a4 - 0.8) / span), 0, PAGES.length - 1);
+  const pageT = t - (TL.a4 + 0.8 + idx * span);
+  ctx.save(); rr(SW.x, SW.y, SW.w, SW.h - 0, 14); ctx.restore();
+  const { cx, cy, cw } = shoutWindow(SW.x, SW.y, SW.w, SW.h, PAGES[idx], L);
+  const pa = E.oC(clamp(pageT / 0.35));
+  ctx.save(); ctx.globalAlpha *= pa; ctx.translate(0, (1 - pa) * 8);
+  tx(L[PAGES[idx]], cx + 40, cy + 74, { s: 32, w: 700, f: 'disp' });
+  let yy = cy + 106;
+  L.pages[PAGES[idx]].forEach(([panel, rows]) => {
+    tx(panel.toUpperCase(), cx + 40, yy + 16, { s: 14, w: 700, f: 'mono', ls: 3, c: C.mute });
+    const ph = rows.length * 60 + 16;
+    mCard(cx + 40, yy + 28, cw - 80, ph, 16);
+    rows.forEach(([label, val], i) => {
+      const ry = yy + 36 + i * 60;
+      if (i > 0) { ctx.fillStyle = C.hair; ctx.fillRect(cx + 64, ry, cw - 128, 1); }
+      tx(label, cx + 66, ry + 38, { s: 20, w: 500 });
+      const rx = cx + cw - 66;
+      if (val === 1 || val === 0) mSwitch(rx - 46, ry + 17, val);
+      else if (val === 'seg') {
+        ['◤', '▲', '◥'].forEach((g, k) => mKey(rx - 150 + k * 52, ry + 12, 42, 36, 10, g, { s: 14, lit: k === 1 ? 1 : 0, dim: k !== 1 }));
+      } else {
+        const kw = mw(val, 18, 500) + 32;
+        mKey(rx - kw, ry + 12, kw, 36, 10, val, { s: 18 });
+      }
+    });
+    yy += ph + 56;
+  });
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ---------- 5 · Absturzfeste Mitschnitte ---------- */
+function scene5() {
+  const a = vis(t, TL.a5, TL.a5Out, 0.5, 0.45);
+  if (a <= 0) return;
+  head(4, TL.a5, TL.a5Out, L.h5, L.s5);
+  const black = E.oC(seg(t, TL.crash, TL.crash + 0.08)) * (1 - E.ioC(seg(t, TL.back - 0.3, TL.back)));
+  ctx.save(); ctx.globalAlpha *= a;
+  const x = 360, y = 330, w = 880, h = 300;
+  mCard(x, y, w, h, 22);
+  if (t < TL.back) {
+    led(x + 60, y + 84, 0.6 + 0.4 * Math.sin(t * 5) ** 2, 9);
+    tx(L.rec, x + 90, y + 94, { s: 30, w: 700 });
+    const secs = Math.floor(lerp(31 * 60 + 40, 32 * 60 + 5, seg(t, TL.a5, TL.crash)));
+    tx(`${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`, x + w - 60, y + 94, { s: 28, w: 500, f: 'mono', c: C.mute, al: 'right' });
+    mWell(x + 50, y + 140, w - 100, 110, 16);
+    for (let i = 0; i < 64; i++) {
+      const l = 0.2 + 0.8 * vn(t * 6 + i * 0.7), hh = 8 + 70 * l;
+      fillRR(x + 76 + i * 11.6, y + 195 - hh / 2, 5, hh, 2.5, i > 54 ? C.live : '#E8E6EA');
+    }
+  } else {
+    const p = E.oC(seg(t, TL.back, TL.back + 0.5));
+    ctx.save(); ctx.globalAlpha *= p;
+    icon('shield', x + 62, y + 86, 34, C.live, { lw: 2.2 });
+    tx(L.meetFile + '.m4a', x + 100, y + 98, { s: 30, w: 700 });
+    tx(L.fileLen, x + w - 60, y + 98, { s: 28, w: 500, f: 'mono', c: C.mute, al: 'right' });
+    mWell(x + 50, y + 140, w - 100, 110, 16);
+    for (let i = 0; i < 64; i++) {
+      const l = 0.2 + 0.8 * vn(i * 0.55), hh = 8 + 70 * l;
+      const lit = i / 64 < E.ioS(seg(t, TL.back + 0.2, TL.back + 1.4));
+      fillRR(x + 76 + i * 11.6, y + 195 - hh / 2, 5, hh, 2.5, lit ? '#E8E6EA' : 'rgba(255,255,255,0.18)');
+    }
+    const ck = E.oB(seg(t, TL.back + 1.3, TL.back + 1.7));
+    icon('check', x + 70, y + h + 50, 26 * clamp(ck, 0, 1.2), C.live, { lw: 2.6 });
+    tx(L.saved, x + 100, y + h + 58, { s: 24, w: 600, a: clamp(ck) });
+    ctx.restore();
+  }
+  ctx.restore();
+  // Absturz: Bild fällt kurz aus
+  if (black > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${0.97 * black})`; ctx.fillRect(0, 0, W, H);
+    const fl = vis(t, TL.crash, TL.crash + 0.25, 0.02, 0.2);
+    if (fl > 0) { ctx.fillStyle = `rgba(255,255,255,${0.08 * fl})`; ctx.fillRect(0, 495, W, 10); }
+  }
+}
+
+/* ---------- Abschluss ---------- */
+function endCard() {
+  const a0 = E.ioC(seg(t, TL.endCard + 0.2, TL.endCard + 0.7));
+  if (a0 <= 0) return;
+  glow(800, 470, 640, 0.07 * a0);
+  const st = i => E.oC(seg(t, TL.endCard + 0.3 + i * 0.12, TL.endCard + 0.9 + i * 0.12));
+  brand(800, 250 - (1 - st(0)) * 12, 36, st(0));
+  tx(L.endTitle, 800, 340 - (1 - st(0)) * 12, { s: 66, w: 700, f: 'disp', al: 'center', a: st(0) });
+  L.endList.forEach((it, i) => {
+    const p = st(i + 1), y = 440 + i * 70;
+    const kw = mw(it, 26, 600) + 120;
+    ctx.save(); ctx.globalAlpha *= p; ctx.translate(0, (1 - p) * 12);
+    mKey(800 - kw / 2, y, kw, 54, 14, '', { lit: 1 });
+    tx(L.num[i], 800 - kw / 2 + 28, y + 35, { s: 16, w: 700, f: 'mono', c: C.live });
+    tx(it, 800 - kw / 2 + 72, y + 36, { s: 26, w: 600 });
+    ctx.restore();
+  });
+}
+
+function render() {
+  titleScene();
+  scene1(); scene2(); scene3(); scene4(); scene5();
+  endCard();
+}
+
+function score(S) {
+  S.music('neu', 0, DUR, { db: -8, fadeIn: 1.2, fadeOut: 2.5, duck: [[TL.bRec, -4], [TL.endCard + 0.4, -3, 1.2]] });
+  S.note(0.3, 84, -9); S.note(0.45, 91, -12);
+  // 1 · Transcribe 2
+  S.sweep(TL.a1 + 0.3, -5);
+  S.key(TL.a1 + 0.88); S.key(TL.go, true);
+  S.tick(TL.aRec, -8);
+  S.chime(TL.bRec, [79, 84, 88], 0.08, -9); S.pop(TL.bRec + 0.02, -4);
+  S.pop(TL.aClean + 0.02, -8);
+  S.pop(TL.enab + 0.05, -5);
+  // 2 · Live-Text
+  S.sweep(TL.a2 + 0.3, -6);
+  S.key(TL.a2On - 0.02); S.listenOn(TL.a2On + 0.1);
+  S.key(TL.a2Off, true); S.listenOff(TL.a2Off + 0.12);
+  // 3 · Umformen
+  S.sweep(TL.a3 + 0.3, -6);
+  S.key(TL.tap - 0.02); S.key(TL.tap + 0.14, true);
+  S.pop(TL.bar + 0.03, -3);
+  [0.7, 0.95, 1.2].forEach(d => S.tick(TL.bar + d, -8)); S.mouse(TL.pick);
+  S.chime(TL.doneT, [72, 76, 79, 84], 0.09, -10);
+  L.todos.forEach((_, i) => S.tick(TL.doneT + i * 0.15 + 0.05, -9));
+  // 4 · Neuer Look
+  S.sweep(TL.a4 + 0.3, -6);
+  const span = (TL.a4Out - 0.4 - (TL.a4 + 0.8)) / PAGES.length;
+  for (let i = 1; i < PAGES.length; i++) { S.mouse(TL.a4 + 0.8 + i * span - 0.02); S.sfx('tock', TL.a4 + 0.8 + i * span + 0.1, { db: -10 }); }
+  // 5 · Absturzfeste Mitschnitte
+  S.sweep(TL.a5 + 0.3, -6);
+  S.sfx('snap', TL.crash, { db: 2 });
+  S.land(TL.back, 0); S.note(TL.back + 0.05, 67, -10);
+  S.chime(TL.back + 1.3, [79, 84, 88], 0.09, -9);
+  // Ende
+  S.sweep(TL.endCard + 0.1, -5);
+  S.hit(TL.endCard + 0.4, -2);
+  L.endList.forEach((_, i) => S.pop(TL.endCard + 0.42 + i * 0.12, -8));
+}
+
+startExplainer({
+  dur: DUR, aria: L.aria, render, score,
+  prepare() { roughLay = layoutLines(L.rough, EDW.w - 92, 27, 400, 44); }
+});
+})();
+</script>
+</html>

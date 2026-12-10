@@ -263,7 +263,7 @@ struct DashboardView: View {
             ModelsView(model: model, onSelectASR: onSelectASR,
                        onSelectFormat: onSelectFormat, onEngineChanged: onEngineChanged)
         case .allgemein:
-            GeneralView(onExport: onExport, onImport: onImport, updates: updates)
+            GeneralView(onExport: onExport, onImport: onImport, updates: updates, explainerKeys: explainerKeys())
         case .neuigkeiten:
             NewsView(entries: changelog, keys: explainerKeys())
         }

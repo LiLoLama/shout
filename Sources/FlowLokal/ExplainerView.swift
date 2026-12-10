@@ -25,7 +25,8 @@ final class ExplainerController: NSObject, ObservableObject {
     }
 
     /// - Parameters:
-    ///   - keys: Anzeige der Scratchpad- und der Eingangs-Taste (leer = Vorgabe der Animation).
+    ///   - keys: Anzeige der Tasten für Scratchpad, Eingang, Diktat und Umformen
+    ///     (leer = Vorgabe der Animation).
     init?(name: String, german: Bool, keys: [String], autoplay: Bool) {
         guard let url = Self.url(for: name) else { return nil }
         let folder = url.deletingLastPathComponent().standardizedFileURL
@@ -53,7 +54,7 @@ final class ExplainerController: NSObject, ObservableObject {
             URLQueryItem(name: "lang", value: german ? "de" : "en"),
             URLQueryItem(name: "muted", value: "1"),
             URLQueryItem(name: "autoplay", value: autoplay && !reduziert ? "1" : "0"),
-            URLQueryItem(name: "keys", value: keys.prefix(2).joined(separator: ",")),
+            URLQueryItem(name: "keys", value: keys.prefix(4).joined(separator: ",")),
         ]
         guard let ziel = teile.url else { return nil }
         webView.loadFileURL(ziel, allowingReadAccessTo: folder)
@@ -69,6 +70,9 @@ final class ExplainerController: NSObject, ObservableObject {
         isMuted.toggle()
         run("setMuted(\(isMuted ? "true" : "false"))")
     }
+
+    /// Hält nur an; die Ansicht kann wiederkommen (Onboarding: „Zurück“).
+    func pause() { run("pause()") }
 
     /// Hält die Animation an und löst den Handler — wenn die Ansicht verschwindet.
     func stop() {

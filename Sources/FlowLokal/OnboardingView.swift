@@ -13,11 +13,15 @@ struct OnboardingView: View {
     /// doch wieder auf „Aufnahme", weil der Abschluss den Tab selbst setzt.
     let onFinish: (DashboardModel.Tab) -> Void
     let onRetryModel: () -> Void
+    /// Tasten für den Rundgang (Scratchpad, Eingang, Diktat, Umformen).
+    var explainerKeys: [String] = []
 
     @State private var step = 0
     @State private var micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
     @State private var axTrusted = AXIsProcessTrusted()
     @State private var testText = ""
+    /// Der Rundgang im ersten Schritt; entsteht erst beim Erscheinen.
+    @State private var tour: ExplainerController?
 
     private let stepCount = 5
     private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -31,7 +35,7 @@ struct OnboardingView: View {
                 .padding(.horizontal, 40).padding(.vertical, 30)
             footer
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 640, height: 600)
         .background(Color.shoutWindow)
         .preferredColorScheme(.dark)
         .tint(Color.shoutLive)
@@ -74,11 +78,29 @@ struct OnboardingView: View {
         }
     }
 
+    /// Erster Schritt: kurzer Gruß und der Rundgang durch alle Funktionen.
+    /// Ohne Video (Datei fehlt) bleibt es beim Text.
     private var welcomeStep: some View {
-        stepBody(icon: "mic.fill", title: Loc.t("Willkommen bei shout."),
-                 text: Loc.t("Diktieren in jede App — komplett lokal auf deinem Mac. Keine Cloud, keine Konten. In vier kurzen Schritten ist alles startklar.")) {
-            EmptyView()
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(Loc.t("Willkommen bei shout.")).font(.system(size: 22, weight: .semibold)).foregroundStyle(Color(white: 0.95))
+                Text(Loc.t("Diktieren in jede App, komplett lokal auf deinem Mac. Schau kurz rein, was shout. kann. Danach ist in vier Schritten alles startklar."))
+                    .font(.system(size: 14)).foregroundStyle(Color(white: 0.62))
+                    .fixedSize(horizontal: false, vertical: true).lineSpacing(3)
+            }
+            if let tour {
+                ExplainerView(controller: tour, maxStageHeight: 300)
+                    .frame(maxWidth: .infinity)
+            }
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            if tour == nil, ExplainerController.url(for: GeneralView.tourVideo) != nil {
+                tour = ExplainerController(name: GeneralView.tourVideo, german: Loc.isGerman, keys: explainerKeys, autoplay: true)
+            }
+        }
+        .onDisappear { tour?.pause() }
     }
 
     private var micStep: some View {

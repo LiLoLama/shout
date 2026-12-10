@@ -6,14 +6,39 @@ dem Update im Fenster „Neu in shout.“), optional `video: <name>` (Animation 
 `Resources/Explainers/<name>.html`), dann `### Deutsch` und `### English`.
 Innerhalb der Sprachblöcke keine `###`-Überschriften — **fett** statt dessen.
 
-## 1.15.0 — 2026-12-08
-zeigen: nein
+## 1.15.0 — 2026-12-10
+zeigen: ja
+video: neu-1-15
 
 ### Deutsch
-**Neu: Cohere Transcribe 2 als Spracherkennung auf deinem Gerät.** Unter **Modelle → Transkription** stehen jetzt **Transcribe 2** (~4 GB, ab 16 GB Arbeitsspeicher) und **Transcribe 2 Nano** (~0,5 GB) neben Whisper zur Wahl, am iPhone Transcribe 2 Nano. Beide erfinden in Stille nichts und treffen Fachwörter und zusammengesetzte Wörter deutlich öfter als Whisper. Füllwörter wie „ähm“ und Stottern lassen sie von selbst weg. Wie Whisper laufen sie nach dem einmaligen Laden komplett offline. Whisper bleibt der Standard; wer ein Modell gewählt hat, behält es.
+**Neu: Cohere Transcribe 2 als Spracherkennung auf deinem Gerät.** Unter **Modelle → Transkription** stehen jetzt **Transcribe 2** (~4 GB, ab 16 GB Arbeitsspeicher) und **Transcribe 2 Nano** (~0,5 GB) neben Whisper zur Wahl. Beide erfinden in Stille nichts und treffen Fachwörter und zusammengesetzte Wörter deutlich öfter als Whisper. Füllwörter wie „ähm“ lassen sie von selbst weg. Nach dem einmaligen Laden laufen sie komplett offline. Whisper bleibt der Standard; wer ein Modell gewählt hat, behält es.
+
+**Neu: Live-Text in der Pille.** Während du sprichst, zeigt die Pille die letzten Wörter mit, statt nur den Pegel. Umstellen unter **Pille → Stil**. Braucht Transcribe 2 Nano.
+
+**Neu: Umformen in jeder App.** Text markieren, **⌃⌥U** drücken und aus der Leiste wählen: **Aufräumen**, **Als Mail**, **Zusammenfassen**, **To-do-Liste** oder **Ins Englische**, mit den Zahlentasten oder per Klick. Du kannst auch eine eigene Anweisung sprechen. Ohne Markierung nimmt shout. dein letztes Diktat. Einrichten unter **Umformen**.
+
+**Neu: Rundgang.** Ein kurzes Video zeigt alle Funktionen, beim ersten Start und jederzeit unter **Allgemein → Einführung**.
+
+**Neuer Look.** Das Hauptfenster ist neu gestaltet, die Einstellungen sind neu geordnet und die Texte kürzer. Die Pille hat eine eigene Seite.
+
+**Mitschnitte überstehen Abstürze.** Stürzt der Mac ab oder geht der Akku aus, bleibt der Meeting-Mitschnitt bis kurz vor dem Ausfall lesbar.
+
+**Weniger Arbeitsspeicher.** Das Modell für die Aufbereitung wird erst bei Bedarf geladen und nach einer Weile ohne Nutzung wieder entladen.
 
 ### English
-**New: Cohere Transcribe 2 for on-device speech recognition.** Under **Models → Transcription** you can now choose **Transcribe 2** (~4 GB, 16 GB of memory or more) and **Transcribe 2 Nano** (~0.5 GB) alongside Whisper; on iPhone, Transcribe 2 Nano. Neither invents text in silence, and both get technical terms and compound words right much more often than Whisper. They leave out fillers like “um” and stutters on their own. Like Whisper, they run fully offline once downloaded. Whisper stays the default; if you have picked a model, you keep it.
+**New: Cohere Transcribe 2 for on-device speech recognition.** Under **Models → Transcription** you can now choose **Transcribe 2** (~4 GB, 16 GB of memory or more) and **Transcribe 2 Nano** (~0.5 GB) alongside Whisper. Neither invents text in silence, and both get technical terms and compound words right much more often than Whisper. They leave out fillers like “um” on their own. Once downloaded, they run fully offline. Whisper stays the default; if you have picked a model, you keep it.
+
+**New: live text in the pill.** While you speak, the pill shows your latest words instead of just the level. Switch it under **Pill → Style**. Needs Transcribe 2 Nano.
+
+**New: rewrite in any app.** Select text, press **⌃⌥U** and pick from the bar: **Clean up**, **As email**, **Summarize**, **To-do list** or **To English**, with the number keys or a click. You can also speak your own instruction. With nothing selected, shout. uses your last dictation. Set it up under **Rewrite**.
+
+**New: tour.** A short video shows every feature, on first launch and any time under **General → Introduction**.
+
+**A new look.** The main window has been redesigned, the settings are reorganized and the copy is shorter. The pill has its own page.
+
+**Recordings survive crashes.** If your Mac crashes or the battery dies, the meeting recording stays readable up to shortly before the failure.
+
+**Less memory.** The cleanup model is only loaded when needed and unloaded again after a while without use.
 
 ## 1.14.3 — 2026-11-26
 zeigen: nein

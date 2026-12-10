@@ -978,6 +978,12 @@ final class Loc: ObservableObject {
         "Notizen": "Notes",
         "Neuigkeiten": "What’s New",
         "Video ansehen": "Watch video",
+        "Einführung": "Introduction",
+        "Rundgang": "Tour",
+        "Ansehen": "Watch",
+        "Alle Funktionen in gut einer Minute.": "Every feature in just over a minute.",
+        "Diktieren in jede App, komplett lokal auf deinem Mac. Schau kurz rein, was shout. kann. Danach ist in vier Schritten alles startklar.":
+            "Dictate into any app, entirely on your Mac. Take a quick look at what shout. can do. Then four steps get everything ready.",
         "Keine Neuigkeiten gefunden.": "No news found.",
         "Neu in shout. %@": "New in shout. %@",
         "Überspringen": "Skip",

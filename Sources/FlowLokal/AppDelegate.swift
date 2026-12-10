@@ -511,7 +511,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let view = OnboardingView(
                 dashboard: dashboardModel, settings: settings,
                 onFinish: { [weak self] tab in self?.finishOnboarding(tab) },
-                onRetryModel: { [weak self] in self?.retryLoadModel() }
+                onRetryModel: { [weak self] in self?.retryLoadModel() },
+                explainerKeys: explainerKeys
             )
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "shout."
@@ -1189,10 +1190,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Einträge aus `CHANGELOG.md`; fehlt die Datei, bleibt die Seite leer statt zu stürzen.
     lazy var changelog: [ChangelogEntry] = ChangelogParser.loadBundled() ?? []
 
-    /// Die aktuellen Tasten für die Erklär-Animation: Scratchpad, Eingang.
-    /// Leerer String steht für „Keine“.
+    /// Die aktuellen Tasten für die Erklär-Animationen: Scratchpad, Eingang,
+    /// Diktat, Umformen. Leerer String steht für „Keine“.
     var explainerKeys: [String] {
-        [ScratchpadSettings.Role.scratchpad, .inbox].map { scratchpadSettings.combo(for: $0)?.display ?? "" }
+        let taste = { (rolle: ScratchpadSettings.Role) in self.scratchpadSettings.combo(for: rolle)?.display ?? "" }
+        return [taste(.scratchpad), taste(.inbox), settings.hotkeyDescription, taste(.rewrite)]
     }
 
     /// Reicht den Sparkle-Updater als Closures an die Views weiter (kein Sparkle-Import dort).

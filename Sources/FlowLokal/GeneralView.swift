@@ -8,12 +8,17 @@ struct GeneralView: View {
     let onExport: () -> String
     let onImport: () -> String
     var updates: UpdateBridge = .disabled
+    /// Tasten für die Animation (Scratchpad, Eingang, Diktat, Umformen).
+    var explainerKeys: [String] = []
 
     @AppStorage(Loc.storageKey) private var uiLanguage = "system"
     @State private var loginItem = SMAppService.mainApp.status == .enabled
     @State private var autoUpdate = true
     @State private var status = ""
+    @State private var showTour = false
 
+    /// Der Rundgang aus dem Onboarding (`Resources/Explainers/onboarding.html`).
+    static let tourVideo = "onboarding"
     private static let donateURL = "https://ko-fi.com/lilolama"
     private static let githubURL = "https://github.com/LiLoLama/shout"
 
@@ -44,6 +49,17 @@ struct GeneralView: View {
                 }
             }
 
+            if ExplainerController.url(for: Self.tourVideo) != nil {
+                ConsolePanel(title: Loc.t("Einführung")) {
+                    FieldRow(title: Loc.t("Rundgang"), help: Loc.t("Alle Funktionen in gut einer Minute.")) {
+                        Button { showTour = true } label: {
+                            Label(Loc.t("Ansehen"), systemImage: "play.rectangle.fill")
+                        }
+                        .buttonStyle(TactileKeycapButtonStyle(size: 13, accent: true))
+                    }
+                }
+            }
+
             ConsolePanel(title: Loc.t("Sicherung")) {
                 FieldRow(title: Loc.t("Daten als Datei"),
                          help: status.isEmpty ? Loc.t("Für ein zweites Gerät, auch Windows und iPhone.") : status,
@@ -62,6 +78,9 @@ struct GeneralView: View {
             }
 
             supportCard
+        }
+        .sheet(isPresented: $showTour) {
+            ExplainerSheet(name: Self.tourVideo, keys: explainerKeys) { showTour = false }
         }
         .onAppear { autoUpdate = updates.automatic() }
     }

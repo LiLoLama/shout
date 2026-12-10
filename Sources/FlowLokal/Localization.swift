@@ -864,8 +864,9 @@ final class Loc: ObservableObject {
         "Mitschnitte": "Recordings",
         "Diktieren geht weiter — Mitschnitt und Diktat stören sich nicht.": "Dictation still works — recording and dictation do not interfere.",
         "Der Mitschnitt bleibt auf diesem Rechner und wird hier transkribiert. Ein Gespräch ohne Einverständnis der anderen mitzuschneiden ist in Deutschland und Österreich strafbar.": "The recording stays on this computer and is transcribed here. Recording a conversation without the consent of the others is a criminal offence in Germany and Austria.",
-        "Es läuft noch ein Mitschnitt.": "A recording is still running.",
-        "Beim Beenden wird er gestoppt und gesichert. Du findest ihn danach unter „Meeting“.": "Quitting stops and saves it. You will find it under “Meeting” afterwards.",
+        "Die Aufnahme läuft noch.": "The recording is still running.",
+        "shout. soll beendet werden, etwa für ein Update. Die Aufnahme läuft weiter, bis du sie stoppst. Kommt eine halbe Stunde lang keine Antwort, wird sie gesichert und shout. beendet.":
+            "shout. is being asked to quit, for example for an update. The recording keeps running until you stop it. If there is no answer for half an hour, it is saved and shout. quits.",
         "Stoppen und beenden": "Stop and quit",
         "Beides": "Both",
         "Nimmt über das Mikrofon auf — für Besprechungen im Raum.": "Records through the microphone — for meetings in the room.",

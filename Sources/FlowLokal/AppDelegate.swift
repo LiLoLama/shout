@@ -203,6 +203,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var pendingTerminationTimer: Timer?
     /// Wie lange das Beenden höchstens auf die Zustellung wartet.
     private static let terminationWaitLimit: TimeInterval = 20
+    /// Wie lange die Frage „Die Aufnahme läuft noch" beim Beenden auf eine Antwort
+    /// wartet, bevor der Mitschnitt gesichert und die App beendet wird.
+    private static let recordingQuitPromptLimit: TimeInterval = 30 * 60
+    /// Fängt SIGTERM ab (`kill`, launchd, Installer), damit ein laufender
+    /// Mitschnitt vor dem Ende noch abgeschlossen wird.
+    private var terminationSignal: DispatchSourceSignal?
     /// Was das laufende Diktat schon erkannt hat — für den Fall, dass das Beenden
     /// nicht länger auf die Aufbereitung warten kann.
     private var processingText: (text: String, raw: String)?
@@ -423,6 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
 
         setupMeetingDetection()
+        catchTerminationSignal()
 
         // Erststart: Onboarding-Assistent; danach das Hauptfenster.
         if !UserDefaults.standard.bool(forKey: "didCompleteOnboarding") {
@@ -750,8 +757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         meetingDetector.forgetCurrent()
 
         guard let url = meetingRecorder.stop() else { meetingPrompt.dismiss(); return }
-        let named = MeetingRecorder.rename(
-            url, to: "\(meeting?.name ?? Loc.t("Meeting")) \(MeetingRecorder.timestamp())")
+        let named = Self.nameAutoRecording(url, meeting: meeting)
         fileQueue.add([named])
         sounds.play(.stop)
         meetingPrompt.showDone(
@@ -759,6 +765,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             icon: meeting.flatMap { MeetingDetector.hostApp(for: $0)?.icon },
             message: Loc.t("Wird unter „Meeting“ transkribiert."),
             onOpen: { [weak self] in self?.openDashboard(.meeting) })
+    }
+
+    /// „Zoom 2026-09-18 19-23" für einen automatisch gestarteten Mitschnitt.
+    private static func nameAutoRecording(_ url: URL, meeting: MeetingDetector.Meeting?) -> URL {
+        MeetingRecorder.rename(
+            url, to: "\(meeting?.name ?? Loc.t("Meeting")) \(MeetingRecorder.timestamp())")
+    }
+
+    /// Stoppt einen laufenden Mitschnitt, wenn die App gleich endet. Erst das
+    /// Stoppen schließt die Datei ab: AAC in m4a bekommt sein Inhaltsverzeichnis
+    /// (`moov`) erst beim Schließen — ohne das ist die ganze Aufnahme unlesbar.
+    /// Ein automatisch gestarteter Mitschnitt bekommt dabei seinen Programmnamen.
+    @discardableResult
+    private func saveRunningRecording() -> URL? {
+        guard meetingRecorder.isRecording else { return nil }
+        meetingTicker?.invalidate()
+        meetingTicker = nil
+        let meeting = autoMeeting
+        autoMeeting = nil
+        guard let url = meetingRecorder.stop() else { return nil }
+        return meeting != nil ? Self.nameAutoRecording(url, meeting: meeting) : url
+    }
+
+    /// `kill`, launchd oder ein Installer beenden die App mit SIGTERM, ohne zu
+    /// fragen. Standardmäßig endet der Prozess dann sofort — ein laufender
+    /// Mitschnitt bliebe als unlesbare Datei liegen (so am 9.12.2026 nach 40
+    /// Minuten Zoom). Stattdessen: Mitschnitt und Notizen sichern, dann beenden.
+    /// Der Mitschnitt erscheint nach dem nächsten Start unter „Meeting“.
+    private func catchTerminationSignal() {
+        signal(SIGTERM, SIG_IGN)
+        // Die Quelle lauscht abseits des Haupt-Threads: Hängt der, endet die App
+        // trotzdem — spätestens nach fünf Sekunden. Sonst wäre SIGTERM wirkungslos.
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
+        source.setEventHandler { [weak self] in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { exit(0) }
+            // Nicht DispatchQueue.main: Die läuft unter einem offenen NSAlert (etwa
+            // der Frage beim Beenden) NICHT — nachgemessen. Ein Block für die
+            // Common-Modes der Haupt-Run-Loop läuft auch im Dialog-Modus.
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                MainActor.assumeIsolated {
+                    self?.saveRunningRecording()
+                    self?.scratchpadStorage?.flushAll()
+                    self?.noteRegistryStorage?.flushAll()
+                }
+                exit(0)
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+        source.resume()
+        terminationSignal = source
     }
 
     /// Fügt Text aus dem Verlauf am Cursor ein: zuletzt aktive App nach vorn holen,
@@ -1524,19 +1580,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                forType: .string)
             }
         }
-        // Ein laufender Mitschnitt zuerst: Die Datei liegt zwar auf der Platte, aber
-        // ohne das Stoppen bekäme sie weder Namen noch Auftrag — eine Stunde Meeting
-        // wäre praktisch verloren.
+        // Ein laufender Mitschnitt zuerst. Das Beenden kommt oft gar nicht von dir,
+        // sondern von einem Update oder Installer — mitten im Meeting. Deshalb ist
+        // „Weiter aufnehmen" die Vorgabe (↩), und wer nicht antwortet, nimmt weiter
+        // auf. Erst nach `recordingQuitPromptLimit` ohne Antwort wird gesichert und
+        // beendet: Wer so lange nicht reagiert, sitzt nicht mehr im Meeting, und ein
+        // Updater, der dann hart abschießt, träfe sonst eine offene Datei.
         if meetingRecorder.isRecording {
             let alert = NSAlert()
-            alert.messageText = Loc.t("Es läuft noch ein Mitschnitt.")
-            alert.informativeText = Loc.t("Beim Beenden wird er gestoppt und gesichert. Du findest ihn danach unter „Meeting“.")
+            alert.messageText = Loc.t("Die Aufnahme läuft noch.")
+            alert.informativeText = Loc.t("shout. soll beendet werden, etwa für ein Update. Die Aufnahme läuft weiter, bis du sie stoppst. Kommt eine halbe Stunde lang keine Antwort, wird sie gesichert und shout. beendet.")
+            alert.addButton(withTitle: Loc.t("Weiter aufnehmen"))
             alert.addButton(withTitle: Loc.t("Stoppen und beenden"))
-            alert.addButton(withTitle: Loc.t("Abbrechen"))
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-            if let url = meetingRecorder.stop() { fileQueue.add([url], start: false) }
+            // `.modalPanel`: Während runModal läuft die Run-Loop nur in diesem Modus.
+            let frist = Timer(timeInterval: Self.recordingQuitPromptLimit, repeats: false) { _ in
+                NSApp.abortModal()
+            }
+            RunLoop.main.add(frist, forMode: .modalPanel)
+            let antwort = alert.runModal()
+            frist.invalidate()
+            guard antwort != .alertFirstButtonReturn else { return .terminateCancel }
+            if let url = saveRunningRecording() { fileQueue.add([url], start: false) }
         }
         guard fileQueue.hasUnfinishedJobs else { return .terminateNow }
         let alert = NSAlert()

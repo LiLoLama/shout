@@ -18,9 +18,13 @@ zeigen: ja
 
 **Neu: Neuigkeiten.** Die neue Seite **Neuigkeiten** in der Seitenleiste zeigt, was sich in jeder Version geändert hat. Nach einem Update stellt shout. die wichtigsten Neuerungen einmal kurz vor.
 
+**Behoben:** Die Spracherkennung hängte an Diktate manchmal ein „Vielen Dank.“ an, das nie gesagt wurde. Whisper erfindet solche Untertitel-Floskeln gern in der kurzen Stille am Ende einer Aufnahme. shout. streicht sie jetzt, wenn in diesem Moment keine Sprache zu hören war. Ein „Vielen Dank“, das du wirklich sagst, bleibt stehen.
+
 ### English
 **Settings reorganised.** The sidebar is now arranged in groups, like in the Mac app. Everything about the recording pill is on the new **Pill** page. Language, start at login, updates, backup and support are under **General**. The texts below the settings are short; the full explanation appears when you point at the title.
 
 **Less memory.** When **Clean up text automatically** is off, shout. only loads the cleanup model when you need it, for example for minutes. After 10 minutes without use, shout. releases it again.
 
 **New: What’s New.** The new **What’s New** page in the sidebar shows what changed in each version. After an update, shout. briefly introduces the most important changes once.
+
+**Fixed:** Speech recognition sometimes added a “Thank you.” to the end of a dictation that was never said. Whisper tends to invent such subtitle phrases in the short silence at the end of a recording. shout. now removes them when no speech could be heard at that moment. A “thank you” you actually say stays in.

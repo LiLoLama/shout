@@ -21,56 +21,54 @@ struct FilesView: View {
     @State private var isTargeted = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(Loc.t("Dateien"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(white: 0.92))
+        MonolithPage {
+            PageTitle(title: Loc.t("Dateien"))
 
-                if modelReady {
-                    dropZone
-                    ProcessingOptionsPanel(formatterReady: formatterReady)
-                    if !files.isEmpty { jobsPanel }
-                } else {
-                    ConsolePanel {
-                        Text(Hardware.lokaleModelle ? Loc.t("Zum Transkribieren wird das Sprachmodell gebraucht. Lade es unter „Modelle“ herunter — danach geht es hier weiter.") : Loc.t("Auf Intel-Macs erkennt shout. Sprache nur über einen Anbieter. Richte ihn unter „Modelle“ ein."))
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color(white: 0.62))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(16)
-                    }
-                }
-
-                Text(Loc.t("Die Datei wird auf diesem Gerät gelesen — nichts wird hochgeladen. Ergebnisse werden nicht automatisch gespeichert und tauchen weder im Verlauf noch in den Statistiken auf."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.5))
-                    .fixedSize(horizontal: false, vertical: true)
+            if modelReady {
+                dropZone
+                ProcessingOptionsPanel(formatterReady: formatterReady)
+                if !files.isEmpty { jobsPanel }
+            } else {
+                MonoNotice(icon: "arrow.down.circle",
+                           text: Hardware.lokaleModelle ? Loc.t("Erst das Sprachmodell unter „Modelle“ laden.")
+                                                        : Loc.t("Auf Intel-Macs zuerst einen Anbieter unter „Modelle“ einrichten."))
             }
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
+
+            Text(Loc.t("Wird hier gelesen, nichts wird hochgeladen."))
+                .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
+                .help(Loc.t("Die Datei wird auf diesem Gerät gelesen — nichts wird hochgeladen. Ergebnisse werden nicht automatisch gespeichert und tauchen weder im Verlauf noch in den Statistiken auf."))
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Ablagefläche
 
     private var dropZone: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "waveform.badge.plus")
-                .font(.system(size: 26)).foregroundStyle(Color.shoutLive)
-            Text(Loc.t("Audio- oder Videodateien hierher ziehen"))
-                .font(.system(size: 13)).foregroundStyle(Color(white: 0.75))
-            Text(Loc.t("MP3, M4A, WAV, MP4, MOV und alles, was macOS abspielen kann"))
-                .font(.system(size: 11)).foregroundStyle(Color(white: 0.5))
-            Button(Loc.t("Auswählen …"), action: chooseFiles).buttonStyle(ConsoleButtonStyle())
+        VStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Mono.raised)
+                    .overlay(Circle().strokeBorder(Mono.topLight, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.55), radius: 8, y: 5)
+                Image(systemName: "waveform.badge.plus")
+                    .font(.system(size: 24)).foregroundStyle(Color.shoutLive)
+            }
+            .frame(width: 64, height: 64)
+            VStack(spacing: 4) {
+                Text(Loc.t("Audio oder Video hierher ziehen"))
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Mono.ink)
+                Text(Loc.t("Alles, was macOS abspielen kann"))
+                    .font(.system(size: 12)).foregroundStyle(Mono.inkMuted)
+                    .help(Loc.t("MP3, M4A, WAV, MP4, MOV und alles, was macOS abspielen kann"))
+            }
+            Button(Loc.t("Auswählen …"), action: chooseFiles)
+                .buttonStyle(TactileKeycapButtonStyle(size: 13.5))
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 30)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.13)))
+        .frame(maxWidth: .infinity).padding(.vertical, 34)
+        .trayWell(radius: 28)
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(isTargeted ? Color.shoutLive : Color.white.opacity(0.12),
-                              style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: [6, 4]))
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.shoutLive.opacity(isTargeted ? 0.7 : 0), lineWidth: 1)
         )
+        .animation(.easeOut(duration: 0.15), value: isTargeted)
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             load(providers)
             return true
@@ -105,7 +103,7 @@ struct FilesView: View {
                         Button(Loc.t("Alle abbrechen")) { queue.cancelAll() }
                             .buttonStyle(ConsoleButtonStyle())
                     }
-                    .padding(.horizontal, 15).padding(.vertical, 10)
+                    .padding(.horizontal, 18).padding(.vertical, 10)
                 }
             }
         }
@@ -158,12 +156,15 @@ struct JobRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 14))
-                .foregroundStyle(color).frame(width: 20)
+            Group {
+                if job.state == .done { LED(on: true, size: 7) }
+                else { Image(systemName: icon).font(.system(size: 13)).foregroundStyle(color) }
+            }
+            .frame(width: 20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(job.name).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(white: 0.9)).lineLimit(1).truncationMode(.middle)
-                Text(subtitle).font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                    .foregroundStyle(Mono.ink).lineLimit(1).truncationMode(.middle)
+                Text(subtitle).font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 if let fraction = progress {
                     ProgressView(value: fraction).progressViewStyle(.linear)
@@ -172,20 +173,22 @@ struct JobRow: View {
             }
             Spacer(minLength: 8)
             if waiting, let onStart {
-                Button(Loc.t("Verarbeiten"), action: onStart).buttonStyle(ConsoleButtonStyle())
+                Button(Loc.t("Verarbeiten"), action: onStart).buttonStyle(TactileKeycapButtonStyle(size: 12.5, accent: true))
             }
             if hasResult {
-                Button(Loc.t("Öffnen"), action: onOpen).buttonStyle(ConsoleButtonStyle())
+                Button(Loc.t("Öffnen"), action: onOpen).buttonStyle(TactileKeycapButtonStyle(size: 12.5))
             }
             Button(action: job.isFinished ? onRemove : onCancel) {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Color(white: 0.6))
+                    .foregroundStyle(Mono.inkMuted)
             }
             .buttonStyle(.plain)
             .help(job.isFinished ? Loc.t("Aus der Liste entfernen") : Loc.t("Abbrechen"))
         }
-        .padding(.horizontal, 15).padding(.vertical, 12)
-        .background(selected ? Color.shoutLive.opacity(0.10) : Color.clear)
+        .padding(.horizontal, 18).padding(.vertical, 11)
+        .background {
+            if selected { SculptedWell(radius: 10, depth: 0.7).padding(.horizontal, 8).padding(.vertical, 2) }
+        }
         .contentShape(Rectangle())
         // Doppelklick zuerst — sonst schluckt der einfache Klick das Ereignis.
         .onTapGesture(count: 2) { if hasResult { onOpen() } else { onSelect() } }
@@ -215,8 +218,8 @@ struct JobRow: View {
     private var color: Color {
         switch job.state {
         case .done: return Color.shoutLive
-        case .failed: return Color(red: 0.95, green: 0.7, blue: 0.2)
-        default: return Color(white: 0.6)
+        case .failed: return Mono.warn
+        default: return Mono.inkMuted
         }
     }
 

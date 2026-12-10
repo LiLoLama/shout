@@ -15,16 +15,22 @@ struct StatisticsView: View {
     private let unlockAt = 5   // Diktate bis „Dein Sprachprofil"
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(Loc.t("Statistiken")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.92))
+        MonolithPage {
+                PageTitle(title: Loc.t("Statistiken"))
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    statCard(value: stats.data.totalWords.formatted(), label: Loc.t("Wörter gesamt"))
-                    statCard(value: "\(stats.averageWPM)", label: Loc.t("Ø Wörter/Minute"))
-                    statCard(value: "\(stats.data.totalDictations)", label: Loc.t("Diktate"))
-                    statCard(value: "\(dictionary.contents.corrections.count)", label: Loc.t("Korrekturen gelernt"))
+                // Anzeigetafel: vier Werte in einer gefrästen Leiste, wie die
+                // Displays an einem Gerät.
+                HStack(spacing: 0) {
+                    readout(stats.data.totalWords.formatted(), Loc.t("Wörter gesamt"))
+                    etch
+                    readout("\(stats.averageWPM)", Loc.t("Ø Wörter/Minute"))
+                    etch
+                    readout("\(stats.data.totalDictations)", Loc.t("Diktate"))
+                    etch
+                    readout("\(dictionary.contents.corrections.count)", Loc.t("Korrekturen gelernt"))
                 }
+                .padding(.vertical, 18)
+                .sculptedWell(radius: 18)
 
                 providerPanel
 
@@ -36,52 +42,54 @@ struct StatisticsView: View {
                         }
                         Heatmap(stats: stats)
                     }
-                    .padding(16)
+                    .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16)
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                AdaptiveColumns {
                     infoCard(title: Loc.t("Meistgenutztes Wort"), value: mostUsedWord ?? "—")
                     infoCard(title: Loc.t("Aktivste Zeit"), value: peakTime ?? "—")
                 }
 
                 voiceSection
-            }
-            .frame(maxWidth: 680).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Karten
 
-    private func statCard(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value).font(.system(size: 28, weight: .semibold)).foregroundStyle(Color(white: 0.95))
+    private func readout(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 5) {
+            Text(value).font(.system(size: 26, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Mono.ink)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+            Text(label).font(.system(size: 11)).foregroundStyle(Mono.inkMuted).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.165)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.07)))
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 8)
+    }
+
+    private var etch: some View {
+        HStack(spacing: 0) {
+            Rectangle().fill(Color.black.opacity(0.5)).frame(width: 1)
+            Rectangle().fill(Color.white.opacity(0.04)).frame(width: 1)
+        }
+        .frame(height: 38)
     }
 
     private func infoCard(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 11, weight: .semibold)).tracking(0.4).foregroundStyle(Color(white: 0.5))
-            Text(value).font(.system(size: 17, weight: .medium)).foregroundStyle(Color(white: 0.92)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            EngravedLabel(text: title)
+            Text(value).font(.system(size: 18, weight: .semibold)).foregroundStyle(Mono.ink).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.165)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.07)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(18)
+        .background { MonolithSurface(radius: 16) }
     }
 
     private func metric(_ value: String, _ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(value).font(.system(size: 24, weight: .semibold)).foregroundStyle(Color.shoutLive)
-            Text(label).font(.system(size: 12)).foregroundStyle(Color(white: 0.6))
+            Text(value).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Color.shoutLive)
+            Text(label).font(.system(size: 12)).foregroundStyle(Mono.inkMuted)
         }
     }
 
@@ -98,7 +106,7 @@ struct StatisticsView: View {
                         let anzahl = monat.tokens[schluessel] ?? TokenCount()
                         FieldRow(title: schluessel) {
                             Text(Loc.f("%@ Token", (anzahl.prompt + anzahl.completion).formatted()))
-                                .font(.system(size: 12)).foregroundStyle(Color(white: 0.7))
+                                .font(.system(size: 12)).foregroundStyle(Mono.inkMuted)
                         }
                         ConsoleDivider()
                     }
@@ -106,17 +114,17 @@ struct StatisticsView: View {
                         FieldRow(title: schluessel) {
                             Text(Loc.f("%@ Minuten Audio",
                                        String(format: "%.1f", (monat.seconds[schluessel] ?? 0) / 60)))
-                                .font(.system(size: 12)).foregroundStyle(Color(white: 0.7))
+                                .font(.system(size: 12)).foregroundStyle(Mono.inkMuted)
                         }
                         ConsoleDivider()
                     }
                     FieldRow(title: Loc.t("Geschätzte Kosten"),
-                             help: unbekannt
+                             tip: unbekannt
                                  ? Loc.t("Ohne die Modelle mit unbekanntem Preis. Abgerechnet wird beim Anbieter.")
                                  : Loc.t("Näherung — abgerechnet wird beim Anbieter.")) {
                         Text(ProviderCosts.format(usd: kosten))
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Color(white: 0.9))
+                            .foregroundStyle(Mono.ink)
                     }
                 }
             }
@@ -129,18 +137,18 @@ struct StatisticsView: View {
                 if stats.data.totalDictations < unlockAt {
                     let remaining = unlockAt - stats.data.totalDictations
                     HStack(spacing: 10) {
-                        Image(systemName: "lock.fill").foregroundStyle(Color(white: 0.5))
+                        Image(systemName: "lock.fill").foregroundStyle(Mono.inkFaint)
                         Text(Loc.f("Wird nach %d weiteren Diktaten freigeschaltet.", remaining))
-                            .font(.system(size: 13)).foregroundStyle(Color(white: 0.6))
+                            .font(.system(size: 13)).foregroundStyle(Mono.inkMuted)
                     }
                 } else {
                     if voiceProfile.isEmpty {
-                        Text(Loc.t("shout. kann aus deinen Diktaten ein kurzes Profil deines Sprachstils erstellen — vollständig lokal."))
-                            .font(.system(size: 13)).foregroundStyle(Color(white: 0.6))
+                        Text(Loc.t("Ein kurzes Profil deines Sprachstils, lokal erstellt."))
+                            .font(.system(size: 13)).foregroundStyle(Mono.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(voiceProfile)
-                            .font(.system(size: 14)).foregroundStyle(Color(white: 0.9))
+                            .font(.system(size: 14)).foregroundStyle(Mono.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Button {
@@ -152,11 +160,11 @@ struct StatisticsView: View {
                                             : (voiceProfile.isEmpty ? Loc.t("Profil erstellen") : Loc.t("Aktualisieren")))
                         }
                     }
-                    .buttonStyle(ConsoleButtonStyle())
+                    .buttonStyle(TactileKeycapButtonStyle(size: 13))
                     .disabled(generating)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16)
         }
     }
 
@@ -219,8 +227,10 @@ private struct Heatmap: View {
             ForEach(weeks.indices, id: \.self) { w in
                 VStack(spacing: 3) {
                     ForEach(weeks[w], id: \.self) { day in
+                        let on = stats.isActive(day)
                         RoundedRectangle(cornerRadius: 3)
-                            .fill(stats.isActive(day) ? Color.shoutLive : Color(white: 0.18))
+                            .fill(on ? AnyShapeStyle(Color.shoutLive)
+                                     : AnyShapeStyle(Mono.well.shadow(.inner(color: .black.opacity(0.8), radius: 1.5, y: 1))))
                             .frame(width: 13, height: 13)
                     }
                 }

@@ -65,7 +65,7 @@ private extension NoteNoticesView {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.shoutLive).font(.system(size: 11))
-                Text(text).font(.system(size: 12)).foregroundStyle(Color(white: 0.85))
+                Text(text).font(.system(size: 12)).foregroundStyle(Mono.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -91,7 +91,7 @@ private extension NoteNoticesView {
     func notice(_ text: String, button: String?, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.shoutLive).font(.system(size: 11))
-            Text(text).font(.system(size: 12)).foregroundStyle(Color(white: 0.85))
+            Text(text).font(.system(size: 12)).foregroundStyle(Mono.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if let button { Button(button, action: action).buttonStyle(ConsoleButtonStyle()) }
@@ -105,7 +105,7 @@ private extension NoteNoticesView {
         case .working(let text):
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text(text).font(.system(size: 12)).foregroundStyle(Color(white: 0.85))
+                Text(text).font(.system(size: 12)).foregroundStyle(Mono.ink)
                 Spacer()
                 Button(Loc.t("Abbrechen")) { session.cancelTransformIfRunning() }
                     .buttonStyle(ConsoleButtonStyle())
@@ -115,7 +115,7 @@ private extension NoteNoticesView {
         case .done(let text, _):
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.shoutLive).font(.system(size: 11))
-                Text(text).font(.system(size: 12)).foregroundStyle(Color(white: 0.85))
+                Text(text).font(.system(size: 12)).foregroundStyle(Mono.ink)
                 Spacer()
                 if session.canUndoTool {
                     Button(Loc.t("Rückgängig")) { session.undoTool() }.buttonStyle(ConsoleButtonStyle())

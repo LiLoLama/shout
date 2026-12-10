@@ -17,13 +17,15 @@ struct TransformSettingsSection: View {
     var body: some View {
         ConsolePanel(title: Loc.t("Eigene Transforms")) {
             if store.custom.isEmpty {
-                FieldRow(title: Loc.t("Noch keine eigenen Transforms."),
-                         help: Loc.t("Erscheinen in der Umformen-Leiste und im Zauberstab der Notizen.")) {
-                    EmptyView()
-                }
+                Text(Loc.t("Noch keine eigenen Transforms."))
+                    .font(.system(size: 12.5)).foregroundStyle(Mono.inkFaint)
+                    .frame(maxWidth: .infinity).padding(.vertical, 18)
+                    .sculptedWell(radius: 12)
+                    .help(Loc.t("Erscheinen in der Umformen-Leiste und im Zauberstab der Notizen."))
+                    .padding(.horizontal, 18).padding(.top, 8)
             }
             ForEach(store.custom) { t in
-                FieldRow(title: t.name, help: t.prompt) {
+                FieldRow(title: t.name, tip: t.prompt) {
                     HStack(spacing: 8) {
                         Button(Loc.t("Bearbeiten")) {
                             entwurf = Entwurf(transformID: t.id, name: t.name, prompt: t.prompt)
@@ -39,8 +41,8 @@ struct TransformSettingsSection: View {
                 Button(Loc.t("Hinzufügen")) { entwurf = Entwurf(transformID: nil, name: "", prompt: "") }
                     .buttonStyle(ConsoleButtonStyle())
             }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
         }
         .sheet(item: $entwurf) { e in
             TransformEditor(entwurf: e) { name, prompt in

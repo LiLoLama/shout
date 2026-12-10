@@ -37,36 +37,27 @@ struct MeetingView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(Loc.t("Meeting"))
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(white: 0.92))
-
-                if modelReady {
-                    stage
-                    if !recorder.isRecording {
+        MonolithPage {
+            if modelReady {
+                stage
+                if !recorder.isRecording {
+                    AdaptiveColumns {
                         ProcessingOptionsPanel(formatterReady: formatterReady)
                         detectionPanel
                     }
-                    if !recordings.isEmpty { recordingsPanel }
-                } else {
-                    ConsolePanel {
-                        Text(Hardware.lokaleModelle ? Loc.t("Zum Transkribieren wird das Sprachmodell gebraucht. Lade es unter „Modelle“ herunter — danach geht es hier weiter.") : Loc.t("Auf Intel-Macs erkennt shout. Sprache nur über einen Anbieter. Richte ihn unter „Modelle“ ein."))
-                            .font(.system(size: 13)).foregroundStyle(Color(white: 0.62))
-                            .fixedSize(horizontal: false, vertical: true).padding(16)
-                    }
                 }
-
-                Text(Loc.t("Der Mitschnitt bleibt auf diesem Rechner und wird hier transkribiert. Ein Gespräch ohne Einverständnis der anderen mitzuschneiden ist in Deutschland und Österreich strafbar."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.5))
-                    .fixedSize(horizontal: false, vertical: true)
+                recordingsPanel
+            } else {
+                PageTitle(title: Loc.t("Meeting"))
+                MonoNotice(icon: "arrow.down.circle",
+                           text: Hardware.lokaleModelle ? Loc.t("Erst das Sprachmodell unter „Modelle“ laden.")
+                                                        : Loc.t("Auf Intel-Macs zuerst einen Anbieter unter „Modelle“ einrichten."))
             }
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
+
+            Text(Loc.t("Bleibt auf diesem Mac. Mitschneiden nur mit Einverständnis aller."))
+                .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
+                .help(Loc.t("Der Mitschnitt bleibt auf diesem Rechner und wird hier transkribiert. Ein Gespräch ohne Einverständnis der anderen mitzuschneiden ist in Deutschland und Österreich strafbar."))
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
         // Liegengebliebene Mitschnitte zurück in die Liste — sonst wäre eine
         // Aufnahme nach einem Neustart der App unauffindbar.
         .task {
@@ -92,69 +83,65 @@ struct MeetingView: View {
 
     /// Die große Fläche oben: im Ruhezustand die Quellenwahl, während der Aufnahme
     /// Zeit und Pegel. Bewusst dieselbe Fläche, damit der Blick nicht springt.
-    @ViewBuilder
     private var stage: some View {
-        ConsolePanel {
-            VStack(spacing: 0) {
-                if recorder.isRecording { running } else { idle }
-            }
+        VStack(spacing: 0) {
+            if recorder.isRecording { running } else { idle }
         }
+        .frame(maxWidth: .infinity)
+        .trayWell(radius: 28)
+    }
+
+    private func startTapped() {
+        recorderError = nil
+        legalHintShown ? beginRecording() : (showLegalHint = true)
     }
 
     private var idle: some View {
         VStack(spacing: 18) {
-            Image(systemName: "record.circle")
-                .font(.system(size: 34)).foregroundStyle(Color.shoutLive)
+            RecordButton(recording: false, action: startTapped)
             VStack(spacing: 6) {
                 Text(Loc.t("Meeting aufnehmen"))
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.92))
+                    .font(.system(size: 24, weight: .bold)).tracking(-0.3).foregroundStyle(Mono.ink)
                 Text(recorderError ?? sourceHelp)
-                    .font(.system(size: 12))
-                    .foregroundStyle(recorderError == nil ? Color(white: 0.55)
-                                                          : Color(red: 0.95, green: 0.7, blue: 0.2))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(recorderError == nil ? Mono.inkMuted : Mono.warn)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 420)
             }
             HStack(spacing: 10) {
-                Picker("", selection: $source) {
-                    Text(Loc.t("Mikrofon")).tag(MeetingSource.microphone.rawValue)
-                    Text(Loc.t("Systemton")).tag(MeetingSource.systemAudio.rawValue)
-                    Text(Loc.t("Beides")).tag(MeetingSource.both.rawValue)
-                }
-                .labelsHidden().pickerStyle(.menu).frame(width: 150)
-                Button(Loc.t("Aufnehmen")) {
-                    recorderError = nil
-                    legalHintShown ? beginRecording() : (showLegalHint = true)
-                }
-                .buttonStyle(ConsoleButtonStyle())
+                MonolithPicker(selection: $source, options: [
+                    (MeetingSource.microphone.rawValue, Loc.t("Mikrofon")),
+                    (MeetingSource.systemAudio.rawValue, Loc.t("Systemton")),
+                    (MeetingSource.both.rawValue, Loc.t("Beides")),
+                ])
+                Button(Loc.t("Aufnehmen"), action: startTapped)
+                    .buttonStyle(TactileKeycapButtonStyle(size: 13.5))
             }
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 34).padding(.horizontal, 20)
+        .padding(.vertical, 12).padding(.horizontal, 20)
     }
 
     private var running: some View {
         VStack(spacing: 16) {
-            Text(Self.clock(recorder.duration))
-                .font(.system(size: 46, weight: .light, design: .rounded)).monospacedDigit()
-                .foregroundStyle(Color(white: recorder.isPaused ? 0.5 : 0.94))
-                .contentTransition(.numericText())
-            Text(recorder.isPaused ? Loc.t("Pausiert") : "\(Loc.t("Nimmt auf …"))  ·  \(sourceLabel)")
-                .font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule().fill(Color.shoutLive)
-                        .frame(width: geo.size.width * CGFloat(recorder.isPaused ? 0 : recorder.level))
-                        .animation(.linear(duration: 0.1), value: recorder.level)
-                }
+            // Derselbe Knopf wie im Ruhezustand, nur jetzt eingeschaltet: Das
+            // Licht geht an, wo eben noch der dunkle Ring war.
+            RecordButton(recording: !recorder.isPaused) { stopRecording() }
+                .help(Loc.t("Stoppen"))
+            VStack(spacing: 4) {
+                Text(Self.clock(recorder.duration))
+                    .font(.system(size: 40, weight: .light, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(recorder.isPaused ? Mono.inkFaint : Mono.ink)
+                    .contentTransition(.numericText())
+                Text(recorder.isPaused ? Loc.t("Pausiert") : "\(Loc.t("Nimmt auf …"))  ·  \(sourceLabel)")
+                    .font(.system(size: 11.5)).foregroundStyle(Mono.inkMuted)
             }
-            .frame(height: 5).frame(maxWidth: 380)
+            LevelMeter(level: recorder.isPaused ? 0 : Double(recorder.level))
+                .frame(maxWidth: 400)
 
             if let note = recorder.signalNote {
                 Text(note)
-                    .font(.system(size: 11)).foregroundStyle(Color(red: 0.95, green: 0.7, blue: 0.2))
+                    .font(.system(size: 11.5)).foregroundStyle(Mono.warn)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)
             }
@@ -163,14 +150,13 @@ struct MeetingView: View {
                 Button(recorder.isPaused ? Loc.t("Fortsetzen") : Loc.t("Pause")) {
                     recorder.isPaused ? recorder.resume() : recorder.pause()
                 }
-                .buttonStyle(ConsoleButtonStyle())
+                .buttonStyle(TactileKeycapButtonStyle(size: 13.5))
                 Button(Loc.t("Stoppen")) { stopRecording() }
-                    .buttonStyle(ConsoleButtonStyle())
+                    .buttonStyle(TactileKeycapButtonStyle(size: 13.5, accent: true))
             }
-            Text(Loc.t("Diktieren geht weiter — Mitschnitt und Diktat stören sich nicht."))
-                .font(.system(size: 11)).foregroundStyle(Color(white: 0.4))
+            .help(Loc.t("Diktieren geht weiter — Mitschnitt und Diktat stören sich nicht."))
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 30).padding(.horizontal, 20)
+        .padding(.vertical, 28).padding(.horizontal, 20)
     }
 
     /// „Meeting erkennen" — ob und wie von selbst gefragt wird.
@@ -182,14 +168,17 @@ struct MeetingView: View {
     private var detectionPanel: some View {
         ConsolePanel(title: Loc.t("Meeting erkennen")) {
             VStack(spacing: 0) {
-                FieldRow(title: Loc.t("Wenn ein Meeting läuft"),
-                         help: Loc.t("Erkannt werden Zoom, Teams, Webex, Skype, FaceTime, Discord, Slack und Jitsi — daran, dass ihr Ton läuft. Dein Mikrofon spielt dabei keine Rolle, du kannst also stumm dabeisitzen.")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(Loc.t("Wenn ein Meeting läuft"))
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Mono.ink)
                     ConsoleSegmented(selection: $detect, options: [
                         ("off", Loc.t("Nichts tun")),
                         ("ask", Loc.t("Fragen")),
                         ("auto", Loc.t("Aufnehmen")),
-                    ])
+                    ], fill: true)
                 }
+                .help(Loc.t("Erkannt werden Zoom, Teams, Webex, Skype, FaceTime, Discord, Slack und Jitsi — daran, dass ihr Ton läuft. Dein Mikrofon spielt dabei keine Rolle, du kannst also stumm dabeisitzen."))
+                .padding(.horizontal, 18).padding(.vertical, 12)
                 if !muted.isEmpty {
                     ConsoleDivider()
                     FieldRow(title: Loc.t("Nie fragen bei"), help: mutedNames) {
@@ -219,6 +208,10 @@ struct MeetingView: View {
 
     private var recordingsPanel: some View {
         ConsolePanel(title: Loc.t("Mitschnitte")) {
+            if recordings.isEmpty {
+                EmptyWell(text: Loc.t("Noch nichts aufgenommen"))
+                    .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 14)
+            }
             VStack(spacing: 0) {
                 ForEach(Array(recordings.enumerated()), id: \.element.id) { index, job in
                     JobRow(job: job,
@@ -247,11 +240,11 @@ struct MeetingView: View {
     private var sourceHelp: String {
         switch MeetingSource(rawValue: source) ?? .microphone {
         case .microphone:
-            return Loc.t("Nimmt über das Mikrofon auf — für Besprechungen im Raum.")
+            return Loc.t("Für Besprechungen im Raum.")
         case .systemAudio:
-            return Loc.t("Nimmt den Ton anderer Programme auf — für Online-Meetings. Deine eigene Stimme ist dann NICHT dabei.")
+            return Loc.t("Ton anderer Programme. Deine Stimme fehlt dann.")
         case .both:
-            return Loc.t("Mikrofon und Ton anderer Programme zusammen — für Online-Meetings, bei denen du mitsprichst.")
+            return Loc.t("Mikrofon und Ton anderer Programme zusammen")
         }
     }
 
@@ -302,22 +295,142 @@ struct ProcessingOptionsPanel: View {
     var body: some View {
         ConsolePanel(title: Loc.t("Verarbeitung")) {
             FieldRow(title: Loc.t("Protokoll erstellen"),
-                     help: formatterReady
+                     help: formatterReady ? nil : Loc.t("Textmodell noch nicht geladen"),
+                     tip: formatterReady
                         ? Loc.t("Zusätzlich zum Rohtext ein Protokoll: Zusammenfassung, Kernpunkte und der gegliederte Text. Dauert bei langen Dateien deutlich länger.")
                         : Loc.t("Das Modell zum Aufbereiten ist noch nicht geladen. Sobald es bereit ist, lässt sich der Schalter umlegen — bis dahin kommt das Rohtranskript.")) {
-                Toggle("", isOn: $formattingEnabled).labelsHidden().toggleStyle(.switch)
-                    .tint(Color.shoutLive).disabled(!formatterReady)
+                MonoSwitch(isOn: $formattingEnabled).disabled(!formatterReady)
             }
             ConsoleDivider()
             FieldRow(title: Loc.t("Sprecher erkennen"),
-                     help: Loc.t("Trennt die Stimmen und stellt „Sprecher 1“, „Sprecher 2“ voran. Lädt beim ersten Mal ein zusätzliches Modell und braucht die ganze Datei im Speicher — bei einer Stunde rund 230 MB.")) {
-                Toggle("", isOn: $diarization).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                     tip: Loc.t("Trennt die Stimmen und stellt „Sprecher 1“, „Sprecher 2“ voran. Lädt beim ersten Mal ein zusätzliches Modell und braucht die ganze Datei im Speicher — bei einer Stunde rund 230 MB.")) {
+                MonoSwitch(isOn: $diarization)
             }
             ConsoleDivider()
             FieldRow(title: Loc.t("Sprachbefehle anwenden"),
-                     help: Loc.t("Standardmäßig aus: In einer Aufzeichnung ist „Punkt“ meist ein normales Wort und kein Satzzeichen.")) {
-                Toggle("", isOn: $speechCommands).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                     tip: Loc.t("Standardmäßig aus: In einer Aufzeichnung ist „Punkt“ meist ein normales Wort und kein Satzzeichen.")) {
+                MonoSwitch(isOn: $speechCommands)
             }
         }
+    }
+}
+
+/// Der große Aufnahmeknopf: eingelassener Ring, darin ein konzentrisch
+/// leuchtender Vermillion-Ring. Während der Aufnahme atmet der Schein.
+private struct RecordButton: View {
+    var recording: Bool
+    var size: CGFloat = 124
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathe = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                // Am Fuß des Knopfs fällt ein schmaler Saum Licht auf die Bühne —
+                // nur dort, wohin das Licht des Rings über die Fase reicht.
+                Circle()
+                    .stroke(Mono.accent.opacity(breathe ? 0.26 : 0.20), lineWidth: 10)
+                    .blur(radius: 9)
+                    .frame(width: size + 6, height: size + 6)
+                    .opacity(recording ? 1 : 0)
+                    .allowsHitTesting(false)
+                // Außenfuge und Metallfase fangen dasselbe Licht wie die Bühne.
+                SculptedWell(shape: Circle())
+                    .shadow(color: .white.opacity(0.13), radius: 5, x: -3, y: -3)
+                    .shadow(color: .black.opacity(0.55), radius: 7, x: 2, y: 5)
+                    .frame(width: size, height: size)
+                Circle()
+                    .fill(LinearGradient(colors: [Color(white: 0.32), Mono.keyBottom, Color(white: 0.10)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(Circle().strokeBorder(Mono.topLight, lineWidth: 1))
+                    // Die Innenkante der Fase liegt direkt am Ring und fängt sein Licht.
+                    .overlay {
+                        Circle().inset(by: size * 0.045)
+                            .strokeBorder(Mono.accent.opacity(recording ? (breathe ? 0.42 : 0.34) : 0), lineWidth: size * 0.03)
+                            .blur(radius: 3)
+                            .clipShape(Circle())
+                    }
+                    .padding(size * 0.035)
+                    .frame(width: size, height: size)
+                Circle()
+                    .fill(LinearGradient(colors: [Mono.well, Mono.keyTop, Mono.keyBottom],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .graphiteGrain(in: Circle())
+                    .overlay(MoldedBevel(width: 7, light: 0.12, dark: 0.6, inverted: true))
+                    // Das Licht des Rings fällt auf die Fläche im Knopf.
+                    .overlay(Circle().fill(RadialGradient(colors: [.clear, Mono.accent.opacity(recording ? 0.16 : 0)],
+                                                          center: .center, startRadius: size * 0.12, endRadius: size * 0.4)))
+                    .padding(size * 0.095)
+                    .frame(width: size, height: size)
+                // Ring: aus ist er eine dunkle, gläserne Röhre; an leuchtet er.
+                ring(padding: size * 0.13, line: size * 0.035, spread: 8)
+                if recording {
+                    RoundedRectangle(cornerRadius: size * 0.04)
+                        .fill(Mono.accent)
+                        .frame(width: size * 0.2, height: size * 0.2)
+                        .bloom(0.8, radius: 8)
+                } else {
+                    ring(padding: size * 0.33, line: size * 0.03, spread: 6)
+                }
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressSink())
+        .accessibilityLabel(Text(recording ? Loc.t("Stoppen") : Loc.t("Aufnehmen")))
+        .animation(.easeOut(duration: reduceMotion ? 0.1 : 0.35), value: recording)
+        .onAppear { updateBreath() }
+        .onChange(of: recording) { _, _ in updateBreath() }
+    }
+
+    @ViewBuilder private func ring(padding: CGFloat, line: CGFloat, spread: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .inset(by: padding + line / 2)
+                .stroke(LinearGradient(colors: [Color(red: 0.36, green: 0.16, blue: 0.10), Color(red: 0.22, green: 0.11, blue: 0.08)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: line)
+            LightPipe(shape: Circle(), line: line, spread: spread, intensity: breathe ? 1 : 0.85)
+                .padding(padding)
+                .opacity(recording ? 1 : 0)
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func updateBreath() {
+        guard recording, !reduceMotion else { breathe = false; return }
+        withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathe = true }
+    }
+}
+
+/// Knopf sinkt beim Drücken leicht ein.
+private struct PressSink: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .offset(y: configuration.isPressed ? 1.5 : 0)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+    }
+}
+
+/// Pegel als LED-Kette wie an einem Mischpult.
+private struct LevelMeter: View {
+    var level: Double
+    private let count = 28
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { i in
+                let lit = Double(i) / Double(count) < level
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(lit ? Mono.accent : Color(white: 0.2))
+                    .frame(height: 8)
+                    .shadow(color: lit ? Mono.accent.opacity(0.7) : .clear, radius: 3)
+            }
+        }
+        .padding(8)
+        .sculptedWell(radius: 8, depth: 0.8)
+        .animation(.linear(duration: 0.08), value: level)
     }
 }

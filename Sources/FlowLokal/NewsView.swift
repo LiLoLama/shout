@@ -55,7 +55,8 @@ struct ChangelogText: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(punkte.enumerated()), id: \.offset) { _, punkt in
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("•").foregroundStyle(Color(white: 0.55))
+                                Circle().fill(Color.shoutLive.opacity(0.8)).frame(width: 4, height: 4)
+                                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
                                 inline(punkt)
                             }
                         }
@@ -64,7 +65,7 @@ struct ChangelogText: View {
             }
         }
         .font(.system(size: 13))
-        .foregroundStyle(Color(white: 0.85))
+        .foregroundStyle(Mono.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -91,24 +92,17 @@ struct NewsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(Loc.t("Neuigkeiten")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.92))
+        MonolithPage {
+            PageTitle(title: Loc.t("Neuigkeiten"))
 
-                if entries.isEmpty {
-                    Text(Loc.t("Keine Neuigkeiten gefunden."))
-                        .font(.system(size: 12)).foregroundStyle(Color(white: 0.5))
-                } else {
-                    ForEach(entries) { entry in
-                        entryView(entry)
-                    }
+            if entries.isEmpty {
+                EmptyWell(text: Loc.t("Keine Neuigkeiten gefunden."))
+            } else {
+                ForEach(entries) { entry in
+                    entryView(entry, newest: entry.id == entries.first?.id)
                 }
             }
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
         .sheet(item: $videoEntry) { entry in
             if let name = entry.video {
                 ExplainerSheet(name: name, keys: keys) { videoEntry = nil }
@@ -116,25 +110,24 @@ struct NewsView: View {
         }
     }
 
-    private func entryView(_ entry: ChangelogEntry) -> some View {
+    private func entryView(_ entry: ChangelogEntry, newest: Bool) -> some View {
         ConsolePanel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    Text(entry.version.description)
-                        .font(.system(size: 14, weight: .bold)).foregroundStyle(Color(white: 0.95))
-                    Text("·").foregroundStyle(Color(white: 0.4))
-                    Text(entry.date).font(.system(size: 12)).foregroundStyle(Color(white: 0.5))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Keycap(text: entry.version.description, size: 13)
+                    Text(entry.date).font(.system(size: 12)).foregroundStyle(Mono.inkFaint)
                     Spacer()
+                    if newest { LED(on: true, size: 6) }
                 }
                 ChangelogText(entry.text(german: Loc.isGerman))
                 if let name = entry.video, ExplainerController.url(for: name) != nil {
                     Button { videoEntry = entry } label: {
                         Label(Loc.t("Video ansehen"), systemImage: "play.rectangle.fill")
                     }
-                    .buttonStyle(ConsoleButtonStyle())
+                    .buttonStyle(TactileKeycapButtonStyle(size: 13, accent: true))
                 }
             }
-            .padding(16)
+            .padding(18)
         }
     }
 }
@@ -167,7 +160,7 @@ private struct ExplainerSheet: View {
         }
         .padding(20)
         .frame(width: 900)
-        .background(Color.shoutWindow)
+        .background(Mono.window)
         .preferredColorScheme(.dark)
         .onAppear {
             if controller == nil {

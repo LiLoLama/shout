@@ -16,14 +16,14 @@ struct DictionaryView: View {
     @AppStorage("autoLearnCorrections") private var autoLearn = true
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                ConsolePanel(title: Loc.t("Wörter, die shout. richtig schreiben soll")) {
+        MonolithPage {
+                PageTitle(title: Loc.t("Wörterbuch"))
+                ConsolePanel(title: Loc.t("Begriffe")) {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
                             consoleField(Loc.t("Neuer Begriff (z. B. inthezone)"), text: $newTerm) { addTerm() }
                             Button(Loc.t("Hinzufügen"), action: addTerm)
-                                .buttonStyle(ConsoleButtonStyle())
+                                .buttonStyle(TactileKeycapButtonStyle(size: 13, accent: true))
                                 .disabled(newTerm.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                         HStack(spacing: 8) {
@@ -35,47 +35,46 @@ struct DictionaryView: View {
                         }
                         if !termNote.isEmpty {
                             Text(termNote).font(.system(size: 11))
-                                .foregroundStyle(Color(red: 0.95, green: 0.7, blue: 0.2))
+                                .foregroundStyle(Mono.warn)
                         }
                         if dictionary.contents.terms.isEmpty {
-                            Text(Loc.t("Noch keine Begriffe.")).font(.system(size: 12)).foregroundStyle(Color(white: 0.5))
+                            EmptyWell(text: Loc.t("Noch keine Begriffe."))
                         } else {
                             FlowChips(terms: dictionary.contents.terms) { dictionary.removeTerm($0) }
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16)
                 }
+                .help(Loc.t("Wörter, die shout. richtig schreiben soll"))
 
-                ConsolePanel(title: Loc.t("Automatisch verbessert")) {
+                ConsolePanel(title: Loc.t("Korrekturen")) {
                     VStack(alignment: .leading, spacing: 12) {
-                        FieldRow(title: Loc.t("Ausbesserungen von selbst lernen"),
-                                 help: Loc.t("Verbesserst du nach dem Diktat ein Wort im Text, merkt sich shout. das Paar. Abgeschaltet bleibt das Wörterbuch unberührt — und kein fremdes Textfeld wird beobachtet.")) {
-                            Toggle("", isOn: $autoLearn).labelsHidden().toggleStyle(.switch).tint(Color.shoutLive)
+                        FieldRow(title: Loc.t("Von selbst lernen"), help: Loc.t("Merkt sich, was du nach dem Diktat ausbesserst"),
+                                 tip: Loc.t("Verbesserst du nach dem Diktat ein Wort im Text, merkt sich shout. das Paar. Abgeschaltet bleibt das Wörterbuch unberührt — und kein fremdes Textfeld wird beobachtet.")) {
+                            MonoSwitch(isOn: $autoLearn)
                         }
-                        .padding(.horizontal, -16).padding(.top, -4)
-                        ConsoleDivider().padding(.horizontal, -16)
+                        .padding(.horizontal, -18).padding(.top, -4)
+                        ConsoleDivider().padding(.horizontal, -18)
                         HStack(spacing: 8) {
                             consoleField(Loc.t("falsch"), text: $newWrong) {}
-                            Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Color(white: 0.5))
+                            Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
                             consoleField(Loc.t("richtig"), text: $newRight) { addCorrection() }
                             Button(Loc.t("Hinzufügen"), action: addCorrection)
-                                .buttonStyle(ConsoleButtonStyle())
+                                .buttonStyle(TactileKeycapButtonStyle(size: 13, accent: true))
                                 .disabled(newWrong.trimmingCharacters(in: .whitespaces).isEmpty
                                           || newRight.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                         if dictionary.contents.corrections.isEmpty {
-                            Text(Loc.t("Noch keine Korrekturen — shout. lernt sie auch automatisch, wenn du ein Wort ausbesserst."))
-                                .font(.system(size: 12)).foregroundStyle(Color(white: 0.5))
-                                .fixedSize(horizontal: false, vertical: true)
+                            EmptyWell(text: Loc.t("Noch keine Korrekturen."))
                         } else {
                             ForEach(dictionary.contents.corrections) { c in
                                 HStack(spacing: 9) {
-                                    Text(c.wrong).foregroundStyle(Color(white: 0.55)).strikethrough()
-                                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(Color(white: 0.45))
+                                    Text(c.wrong).foregroundStyle(Mono.inkMuted).strikethrough()
+                                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(Mono.inkFaint)
                                     Text(c.right).fontWeight(.semibold).foregroundStyle(Color.shoutLive)
                                     Spacer()
                                     Button { dictionary.removeCorrection(c) } label: {
-                                        Image(systemName: "trash").foregroundStyle(Color(white: 0.5))
+                                        Image(systemName: "trash").foregroundStyle(Mono.inkFaint)
                                     }.buttonStyle(.borderless)
                                 }
                                 .font(.system(size: 13))
@@ -83,25 +82,18 @@ struct DictionaryView: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 16)
                 }
-            }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
     }
 
     private func consoleField(_ placeholder: String, text: Binding<String>, onSubmit: @escaping () -> Void) -> some View {
         TextField(placeholder, text: text)
             .textFieldStyle(.plain)
             .font(.system(size: 13))
-            .foregroundStyle(Color(white: 0.92))
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color(white: 0.11)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.07)))
+            .foregroundStyle(Mono.ink)
+            .padding(.horizontal, 11).padding(.vertical, 8)
+            .sculptedWell(radius: 9, depth: 0.85)
             .onSubmit(onSubmit)
     }
 
@@ -178,12 +170,11 @@ private struct FlowChips: View {
                         .help(term)
                     Button { onDelete(term) } label: {
                         Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
-                    }.buttonStyle(.borderless).foregroundStyle(Color(white: 0.5))
+                    }.buttonStyle(.borderless).foregroundStyle(Mono.inkFaint)
                 }
-                .foregroundStyle(Color(white: 0.9))
+                .foregroundStyle(Mono.ink)
                 .padding(.horizontal, 11).padding(.vertical, 6)
-                .background(Capsule().fill(Color(white: 0.11)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.07)))
+                .background { KeycapSurface(radius: 8) }
             }
         }
     }

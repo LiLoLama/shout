@@ -1195,9 +1195,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             window.title = "shout."
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.titlebarAppearsTransparent = true
+            window.titlebarSeparatorStyle = .none
             window.titleVisibility = .hidden
-            window.isMovableByWindowBackground = true
-            window.setContentSize(NSSize(width: 780, height: 580))
+            // Nicht am Hintergrund ziehbar: Sonst zählt jede durchsichtige
+            // AppKit-Ansicht im Inhalt als Ziehfläche, und echte Klicks auf
+            // eingebettete Bedienelemente gehen ans Fenster. Verschoben wird
+            // über die Titelleiste oben.
+            window.isMovableByWindowBackground = false
+            window.setContentSize(NSSize(width: 1000, height: 720))
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: .darkAqua)
             window.delegate = self

@@ -10,10 +10,9 @@ struct HistoryView: View {
     @State private var expandedRaw: Set<UUID> = []
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        MonolithPage {
                 HStack {
-                    Text(Loc.t("Verlauf")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.92))
+                    PageTitle(title: Loc.t("Verlauf"))
                     Spacer()
                     if !history.entries.isEmpty {
                         Button(Loc.t("Alle löschen")) { history.clear() }.buttonStyle(ConsoleButtonStyle())
@@ -25,29 +24,22 @@ struct HistoryView: View {
                 } else {
                     ForEach(groups, id: \.label) { group in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(group.label.uppercased())
-                                .font(.system(size: 11, weight: .semibold)).tracking(0.8)
-                                .foregroundStyle(Color(white: 0.45)).padding(.leading, 4)
+                            EngravedLabel(text: group.label).padding(.leading, 4)
                             ForEach(group.items) { entry in row(entry) }
                         }
                     }
                 }
-            }
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
     }
 
     private func row(_ entry: DictationHistory.Entry) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Text(Self.time.string(from: entry.date))
-                .font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(white: 0.5))
+                .font(.system(size: 12, design: .monospaced)).foregroundStyle(Mono.inkFaint)
                 .frame(width: 48, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
                 Text(entry.text)
-                    .font(.system(size: 13.5)).foregroundStyle(Color(white: 0.9))
+                    .font(.system(size: 13.5)).foregroundStyle(Mono.ink)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let raw = entry.raw { rawSection(raw, id: entry.id) }
@@ -60,11 +52,10 @@ struct HistoryView: View {
                 Button { history.delete(entry) } label: { Image(systemName: "trash") }
                     .help(Loc.t("Löschen"))
             }
-            .buttonStyle(.borderless).foregroundStyle(Color(white: 0.5)).font(.system(size: 12))
+            .buttonStyle(.borderless).foregroundStyle(Mono.inkMuted).font(.system(size: 12))
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.165)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
+        .padding(16)
+        .background { MonolithSurface(radius: 14) }
     }
 
     /// Roh-Transkript der Spracherkennung, auf-/zuklappbar. Sichtbar nur, wenn es
@@ -83,22 +74,22 @@ struct HistoryView: View {
                             .font(.system(size: 11.5))
                     }
                 }
-                .buttonStyle(.plain).foregroundStyle(Color(white: 0.55))
+                .buttonStyle(.plain).foregroundStyle(Mono.inkMuted)
                 .help(Loc.t("Rohtext der Spracherkennung — vor Befehlen, Aufbereitung und Korrekturen."))
                 if expanded {
                     Button { copy(raw) } label: { Image(systemName: "doc.on.doc") }
-                        .buttonStyle(.borderless).foregroundStyle(Color(white: 0.5))
+                        .buttonStyle(.borderless).foregroundStyle(Mono.inkFaint)
                         .font(.system(size: 11))
                         .help(Loc.t("Original in die Zwischenablage kopieren"))
                 }
             }
             if expanded {
                 Text(raw)
-                    .font(.system(size: 12.5)).foregroundStyle(Color(white: 0.62))
+                    .font(.system(size: 12.5)).foregroundStyle(Mono.inkMuted)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.12)))
+                    .sculptedWell(radius: 9, depth: 0.8)
             }
         }
     }
@@ -106,13 +97,13 @@ struct HistoryView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 40, weight: .light)).foregroundStyle(Color(white: 0.4))
-            Text(Loc.t("Noch keine Diktate")).font(.system(size: 15, weight: .medium)).foregroundStyle(Color(white: 0.75))
-            Text(Loc.t("Was du diktierst, erscheint hier — zum Nachlesen und erneut Kopieren."))
-                .font(.system(size: 12)).foregroundStyle(Color(white: 0.55))
-                .multilineTextAlignment(.center).frame(maxWidth: 320)
+                .font(.system(size: 30, weight: .light)).foregroundStyle(Mono.inkFaint)
+            Text(Loc.t("Noch keine Diktate")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Mono.inkMuted)
+            Text(Loc.t("Was du diktierst, steht hier zum Kopieren bereit."))
+                .font(.system(size: 12)).foregroundStyle(Mono.inkFaint)
         }
-        .frame(maxWidth: .infinity).padding(.top, 60)
+        .frame(maxWidth: .infinity).padding(.vertical, 54)
+        .trayWell(radius: 28)
     }
 
     // MARK: - Gruppierung nach Tag

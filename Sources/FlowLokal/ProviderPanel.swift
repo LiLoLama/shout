@@ -149,7 +149,7 @@ struct ProviderPanel: View {
                 // aber ein eigener Endpunkt kann länger sein.
                 Text(config.baseURL)
                     .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(Color(white: 0.55))
+                    .foregroundStyle(Mono.inkMuted)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -163,7 +163,7 @@ struct ProviderPanel: View {
                 HStack(spacing: 8) {
                     Text(maskedKey)
                         .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Color(white: 0.7))
+                        .foregroundStyle(Mono.inkMuted)
                     Button(Loc.t("Ersetzen")) { self.maskedKey = nil }
                         .buttonStyle(ConsoleButtonStyle()).fixedSize()
                     Button(Loc.t("Entfernen")) { schluesselEntfernen() }
@@ -307,7 +307,7 @@ struct ProviderPanel: View {
                 } else if plan.signedIn {
                     Text(plan.account?.email ?? Loc.t("Angemeldet"))
                         .font(.system(size: 12))
-                        .foregroundStyle(Color(white: 0.7))
+                        .foregroundStyle(Mono.inkMuted)
                         .lineLimit(1).truncationMode(.middle)
                     Button(Loc.t("Abmelden")) { Task { await abmelden() } }
                         .buttonStyle(ConsoleButtonStyle()).fixedSize()
@@ -331,7 +331,7 @@ struct ProviderPanel: View {
             Image(systemName: "checkmark.circle").font(.system(size: 11))
                 .foregroundStyle(Color.shoutLive)
             Text(Loc.t("Die Aufbereitung läuft jetzt über dein ChatGPT-Abo. Wie viel shout. davon nutzen darf, legst du in den ChatGPT-Einstellungen fest."))
-                .font(.system(size: 11)).foregroundStyle(Color(white: 0.7))
+                .font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(Loc.t("Verstanden")) { willkommenGesehen = true }
@@ -391,8 +391,8 @@ struct ProviderPanel: View {
     private func noteRow(_ note: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "info.circle").font(.system(size: 11))
-                .foregroundStyle(Color(white: 0.45))
-            Text(Loc.t(note)).font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                .foregroundStyle(Mono.inkFaint)
+            Text(Loc.t(note)).font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -403,7 +403,7 @@ struct ProviderPanel: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
                 .foregroundStyle(Color.shoutLive)
-            Text(text).font(.system(size: 11)).foregroundStyle(Color(white: 0.7))
+            Text(text).font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

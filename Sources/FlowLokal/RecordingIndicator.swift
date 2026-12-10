@@ -201,7 +201,11 @@ final class RecordingIndicator {
 
     /// Neuen Pegel (0…1) einspeisen — geglättet.
     func updateLevel(_ level: Float) {
-        model.level = model.level * 0.5 + level * 0.5
+        // Die Animation hängt am Wert, nicht an der View: So gleitet der Rand
+        // mit dem Pegel, ohne der Kapsel ihre Bewegung vorzuschreiben.
+        withAnimation(.easeOut(duration: 0.12)) {
+            model.level = model.level * 0.5 + level * 0.5
+        }
     }
 
     func hide() {
@@ -551,12 +555,13 @@ private struct RecordingPill: View {
             }
         }
         .frame(width: shell.width, height: shell.height)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background { PillShell(shoulder: 6) }
         .overlay { rim }
         .overlay(alignment: model.vertical ? .top : .leading) { cancelButton }
         .overlay(alignment: model.vertical ? .bottom : .trailing) { submitButton }
         .overlay { micButton }
         .overlay { offerButton }
+        .environment(\.colorScheme, .dark)
         .scaleEffect(bodyScale)
         // Auch in einer Ecke bleibt Abstand zur Fensterkante — sonst schnitte
         // sie dort den Schein ab.
@@ -602,17 +607,21 @@ private struct RecordingPill: View {
     /// Bei jeder Aufnahme trägt der Rand den Pegel — in beiden Stilen gleich.
     private var rimGlows: Bool { model.mode == .recording }
 
-    @ViewBuilder private var rim: some View {
-        if rimGlows {
-            let l = glowLevel
-            Capsule()
-                .strokeBorder(Color.shoutLive.opacity(0.32 + 0.6 * l), lineWidth: 1.2 + 0.5 * l)
-                // Dezent: kleiner Radius, der innerhalb von `glowMargin` ausläuft.
-                .shadow(color: Color.shoutLive.opacity(0.15 + 0.35 * l), radius: 1.5 + 2.5 * l)
-                .animation(.easeOut(duration: 0.12), value: model.level)
-                .transition(.opacity)
-        } else {
-            Capsule().strokeBorder(Color.white.opacity(0.09))
+    ///
+    /// Beide Ränder stehen immer da und blenden nur über. Ein Rand, der erst beim
+    /// Wechsel eingesetzt wird, wächst nicht mit: SwiftUI zeichnet ihn sofort in
+    /// der Endgröße und blendet ihn nur ein, während sich die Kapsel darunter
+    /// noch mit der Feder dehnt. Aus demselben Grund trägt der Rand keine eigene
+    /// Animation für den Pegel — die überstimmte sonst die Feder des Körpers,
+    /// wenn Pegel und Zustand im selben Durchlauf wechseln. Den Pegel animiert
+    /// `updateLevel`.
+    private var rim: some View {
+        let l = glowLevel
+        return ZStack {
+            Capsule().strokeBorder(Mono.topLight, lineWidth: 0.8)
+                .opacity(rimGlows ? 0 : 1)
+            LightPipe(shape: Capsule(), line: 1.2 + 0.5 * l, spread: 3 + 3 * l, intensity: 0.45 + 0.55 * l)
+                .opacity(rimGlows ? 0.55 + 0.45 * l : 0)
         }
     }
 
@@ -755,7 +764,7 @@ private struct RecordingPill: View {
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(filled ? Color.white : tint)
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(filled ? tint : Color.white.opacity(0.14)))
+                .background { PillButtonFace(filled: filled, inset: 1.5) }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

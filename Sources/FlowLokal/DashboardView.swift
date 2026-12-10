@@ -3,7 +3,7 @@ import SwiftUI
 /// Hält die ausgewählte Dashboard-Seite (von Menüpunkten steuerbar).
 @MainActor
 final class DashboardModel: ObservableObject {
-    enum Tab: Hashable { case aufnahme, meeting, dateien, notizen, woerterbuch, verlauf, statistik, modelle, sync, unterstuetzen, neuigkeiten }
+    enum Tab: Hashable { case aufnahme, pille, umformen, meeting, dateien, notizen, woerterbuch, verlauf, statistik, modelle, allgemein, neuigkeiten }
     @Published var tab: Tab = .aufnahme
 
     // Modell-Zustand zentral (überlebt Tab-Wechsel, damit Spinner/Auswahl
@@ -75,18 +75,35 @@ struct DashboardView: View {
     /// Windows-App das Fenster neu aufbaut).
     @ObservedObject private var loc = Loc.shared
 
+    @Namespace private var navNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
+        VStack(spacing: 0) {
+            // Die echten Fensterknöpfe liegen über diesem Gehäusestreifen.
+            Rectangle()
+                .fill(LinearGradient(colors: [Mono.keyTop, Mono.window], startPoint: .top, endPoint: .bottom))
+                .graphiteGrain(in: Rectangle())
+                .frame(height: 32)
+                .overlay(alignment: .bottom) { Color.black.opacity(0.65).frame(height: 1) }
+                .allowsHitTesting(false)
+            HStack(spacing: 0) {
+                ViewThatFits(in: .vertical) {
+                    sidebar.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { sidebar }.noScrollEdgeEffect()
+                }
                 .frame(width: 224)
-                .background(Color.shoutSidebar)
-            Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1)
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.shoutWindow)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Mono.sidebar)
+                Rectangle().fill(Color.black.opacity(0.62)).frame(width: 1)
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Mono.page)
+            }
         }
+        .background(Mono.window)
         .id(loc.language)
-        .frame(minWidth: 780, minHeight: 580)
+        .frame(minWidth: 900, minHeight: 620)
         .tint(Color.shoutLive)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
@@ -99,19 +116,21 @@ struct DashboardView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Kopfbereich: Wortmarke (öffnet „Über shout.") + Status
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 14) {
                 Button { model.showAbout.toggle() } label: {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .center, spacing: 10) {
                         HStack(spacing: 0) {
-                            Text("shout").font(.system(size: 23, weight: .bold))
-                            Text(".").font(.system(size: 23, weight: .bold)).foregroundStyle(Color.shoutLive)
+                            Text("shout").font(.system(size: 27, weight: .bold)).tracking(-0.8)
+                            Text(".").font(.system(size: 27, weight: .bold)).foregroundStyle(Color.shoutLive)
                         }
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(Mono.ink)
+                        Spacer(minLength: 0)
                         Text("Open Source")
-                            .font(.system(size: 10, weight: .semibold))
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Capsule().fill(Color.shoutLive.opacity(0.20)))
-                            .foregroundStyle(Color.shoutLive)
+                            .font(.system(size: 11, weight: .semibold))
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .overlay(Capsule().strokeBorder(Color.shoutLive.opacity(0.45), lineWidth: 1))
+                            .foregroundStyle(Mono.accent)
+                            .fixedSize()
                     }
                     .contentShape(Rectangle())
                 }
@@ -122,55 +141,89 @@ struct DashboardView: View {
                 }
                 // Ohne Erkenner nicht „Bereit“ behaupten — sonst sucht man den
                 // Fehler bei der Taste statt bei der Spracherkennung.
-                HStack(spacing: 6) {
-                    Circle().fill(model.asrLoadFailed ? Color(white: 0.4) : Color.shoutLive).frame(width: 6, height: 6)
+                HStack(spacing: 8) {
+                    LED(on: !model.asrLoadFailed, size: 5)
                     Text(!model.asrLoadFailed ? Loc.f("Bereit · %@", statusText)
                          : Hardware.lokaleModelle ? Loc.t("Sprachmodell nicht geladen")
                          : Loc.t("Spracherkennung: Anbieter unter „Modelle“ einrichten"))
-                        .font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                        .font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
+                        .lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .sculptedWell(radius: 8, depth: 0.6)
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
+
+            VStack(alignment: .leading, spacing: 12) {
+                navGroup {
+                    navRow(.aufnahme, Loc.t("Aufnahme & Text"), "mic")
+                    navRow(.pille, Loc.t("Pille"), "capsule")
+                    navRow(.umformen, Loc.t("Umformen"), "wand.and.stars")
+                    navRow(.meeting, Loc.t("Meeting"), "headphones")
+                }
+                navGroup {
+                    navRow(.dateien, Loc.t("Dateien"), "folder")
+                    navRow(.notizen, Loc.t("Notizen"), "square.and.pencil")
+                    navRow(.woerterbuch, Loc.t("Wörterbuch"), "book.closed")
+                }
+                navGroup {
+                    navRow(.verlauf, Loc.t("Verlauf"), "clock.arrow.circlepath")
+                    navRow(.statistik, Loc.t("Statistiken"), "chart.bar")
+                    navRow(.modelle, Loc.t("Modelle"), "cpu")
+                }
+                navGroup {
+                    navRow(.allgemein, Loc.t("Allgemein"), "gearshape")
+                    navRow(.neuigkeiten, Loc.t("Neuigkeiten"), "sparkles")
                 }
             }
-            .padding(.horizontal, 18).padding(.top, 42).padding(.bottom, 20)
-
-            navRow(.aufnahme, Loc.t("Aufnahme & Text"), "mic.fill")
-            navRow(.meeting, Loc.t("Meeting"), "record.circle")
-            navRow(.dateien, Loc.t("Dateien"), "doc.text.below.ecg")
-            navRow(.notizen, Loc.t("Notizen"), "note.text")
-            navRow(.woerterbuch, Loc.t("Wörterbuch"), "text.book.closed.fill")
-            navRow(.verlauf, Loc.t("Verlauf"), "clock.arrow.circlepath")
-            navRow(.statistik, Loc.t("Statistiken"), "chart.bar.xaxis")
-            navRow(.modelle, Loc.t("Modelle"), "cpu")
-            navRow(.sync, Loc.t("Sync & Geräte"), "arrow.triangle.2.circlepath")
-            navRow(.unterstuetzen, Loc.t("Unterstützen"), "heart.fill")
-            navRow(.neuigkeiten, Loc.t("Neuigkeiten"), "sparkles")
 
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func navRow(_ tab: DashboardModel.Tab, _ title: String, _ icon: String, soon: Bool = false) -> some View {
+    private func navGroup<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 3) { rows() }
+    }
+
+    private func navRow(_ tab: DashboardModel.Tab, _ title: String, _ icon: String) -> some View {
         let active = model.tab == tab
-        return Button { model.tab = tab } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon).font(.system(size: 13)).frame(width: 20)
-                Text(title).font(.system(size: 13, weight: active ? .semibold : .regular))
+        return Button {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) { model.tab = tab }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Color.shoutLive.opacity(active ? 1 : 0.8))
+                    .frame(width: 22)
+                Text(title).font(.system(size: 15, weight: active ? .semibold : .regular))
+                    .foregroundStyle(active ? Mono.ink : Mono.ink.opacity(0.86))
                 Spacer(minLength: 4)
-                if soon {
-                    Text(Loc.t("Bald")).font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.white.opacity(0.10)))
-                        .foregroundStyle(Color(white: 0.5))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background {
+                if active {
+                    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    // Wie im Mockup: erhabene Platte, deren Rand orange leuchtet —
+                    // unten am stärksten, mit einem Hauch Licht darunter.
+                    KeycapSurface(radius: 9)
+                        .overlay {
+                            shape.strokeBorder(LinearGradient(colors: [Mono.accent.opacity(0.25), Mono.accent.opacity(0.55)],
+                                                              startPoint: .top, endPoint: .bottom), lineWidth: 6)
+                                .blur(radius: 5).clipShape(shape)
+                        }
+                        .overlay(shape.strokeBorder(LinearGradient(colors: [Mono.accent.opacity(0.35), Mono.accent.opacity(0.85)],
+                                                                   startPoint: .top, endPoint: .bottom), lineWidth: 1))
+                        .shadow(color: Mono.accent.opacity(0.35), radius: 4, y: 2)
+                        .shadow(color: Mono.accent.opacity(0.18), radius: 12, y: 5)
+                        .matchedGeometryEffect(id: "navPlate", in: navNamespace)
                 }
             }
-            .foregroundStyle(active ? Color.white : Color(white: 0.64))
-            .padding(.horizontal, 11).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8).fill(active ? Color.shoutLive.opacity(0.18) : Color.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
-        .padding(.vertical, 1)
     }
 
     // MARK: - Detail
@@ -178,13 +231,14 @@ struct DashboardView: View {
     @ViewBuilder private var detail: some View {
         switch model.tab {
         case .aufnahme:
-            SettingsView(settings: settings, onRecordHotkey: onRecordHotkey,
-                         onPersistentPillChanged: onPersistentPillChanged,
-                         onPillPositionChanged: onPillPositionChanged,
-                         rewriteSettings: rewriteSettings,
-                         hotkeys: scratchpadSettings,
-                         onHotkeyCapture: onScratchpadCapture,
-                         transforms: noteTools?.transforms)
+            SettingsView(settings: settings, onRecordHotkey: onRecordHotkey)
+        case .pille:
+            PillSettingsView(history: history, openHistory: { model.tab = .verlauf },
+                             onPersistentPillChanged: onPersistentPillChanged,
+                             onPillPositionChanged: onPillPositionChanged)
+        case .umformen:
+            RewriteSettingsView(rewrite: rewriteSettings, hotkeys: scratchpadSettings,
+                                onCapture: onScratchpadCapture, transforms: noteTools?.transforms)
         case .meeting:
             MeetingView(queue: files, recorder: meetingRecorder,
                         modelReady: model.transcriberReady,
@@ -208,10 +262,8 @@ struct DashboardView: View {
         case .modelle:
             ModelsView(model: model, onSelectASR: onSelectASR,
                        onSelectFormat: onSelectFormat, onEngineChanged: onEngineChanged)
-        case .sync:
-            SyncView(onExport: onExport, onImport: onImport)
-        case .unterstuetzen:
-            SupportView()
+        case .allgemein:
+            GeneralView(onExport: onExport, onImport: onImport, updates: updates)
         case .neuigkeiten:
             NewsView(entries: changelog, keys: explainerKeys())
         }

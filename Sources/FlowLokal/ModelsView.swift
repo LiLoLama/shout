@@ -50,18 +50,10 @@ struct ModelsView: View {
     private var formatRemote: Bool { formatEngine == "remote" || !Hardware.lokaleModelle }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(Loc.t("Modelle")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.92))
-
+        MonolithPage {
+                EngravedLabel(text: Loc.t("Modelle"))
                 if let note = model.modelNote {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Color.shoutLive)
-                        Text(note).font(.system(size: 12)).foregroundStyle(Color(white: 0.8))
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.shoutLive.opacity(0.12)))
+                    MonoNotice(text: note)
                 }
 
                 hardwarePanel
@@ -70,12 +62,11 @@ struct ModelsView: View {
                     VStack(spacing: 0) {
                         if Hardware.lokaleModelle {
                             engineSwitch(for: .audio, selection: $asrEngine)
-                            ConsoleDivider()
                         }
                         if asrRemote {
                             ProviderPanel(purpose: .audio) { await onEngineChanged(.audio) }
                         } else {
-                            ForEach(ModelCatalog.asr.indices, id: \.self) { i in
+                            VStack(spacing: 8) { ForEach(ModelCatalog.asr.indices, id: \.self) { i in
                                 let o = ModelCatalog.asr[i]
                                 // Ohne Herkunft: Die Whisper-Modelle legt WhisperKit in
                                 // einem eigenen Format ab (`<basis>/models/org/repo/`),
@@ -84,28 +75,27 @@ struct ModelsView: View {
                                 modelRow(o, selected: asrID == o.id, recommended: recASR.id == o.id,
                                          loading: loadingASR == o.id, zustand: .nichtVorhanden,
                                          progress: loadingASR == o.id ? model.asrProgress : nil) { selectASR(o.id) }
-                                if i < ModelCatalog.asr.count - 1 { ConsoleDivider() }
-                            }
+                            } }
+                            .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 16)
                         }
                     }
                 }
 
-                ConsolePanel(title: Loc.t("Aufbereitung & Formatierung (KI-Textmodell)")) {
+                ConsolePanel(title: Loc.t("Aufbereitung (Textmodell)")) {
                     VStack(spacing: 0) {
                         if Hardware.lokaleModelle {
                             engineSwitch(for: .text, selection: $formatEngine)
-                            ConsoleDivider()
                         }
                         if formatRemote {
                             ProviderPanel(purpose: .text) { await onEngineChanged(.text) }
                         } else {
-                            ForEach(ModelCatalog.formatting.indices, id: \.self) { i in
+                            VStack(spacing: 8) { ForEach(ModelCatalog.formatting.indices, id: \.self) { i in
                                 let o = ModelCatalog.formatting[i]
                                 modelRow(o, selected: formatID == o.id, recommended: recFormat.id == o.id,
                                          loading: loadingFormat == o.id, zustand: zustand(fuer: o.id),
                                          progress: loadingFormat == o.id ? model.formatProgress : nil) { selectFormat(o.id) }
-                                if i < ModelCatalog.formatting.count - 1 { ConsoleDivider() }
-                            }
+                            } }
+                            .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 16)
                         }
                     }
                 }
@@ -120,18 +110,13 @@ struct ModelsView: View {
                 if Hardware.lokaleModelle { ordnerAbschnitt }
 
                 Text(asrRemote && formatRemote
-                     ? Loc.t("Beide Schritte laufen bei einem Anbieter. Was dorthin geht, verlässt dein Gerät; abgerechnet wird beim Anbieter. Alles Übrige bleibt lokal.")
+                     ? Loc.t("Was zum Anbieter geht, verlässt dein Gerät. Abgerechnet wird dort.")
                      : asrRemote || formatRemote
-                     ? Loc.t("Ein Schritt läuft bei einem Anbieter. Was dorthin geht, verlässt dein Gerät; abgerechnet wird beim Anbieter. Der andere Schritt und alles Übrige bleibt lokal.")
-                     : Loc.t("Modelle werden beim ersten Auswählen einmalig von Hugging Face geladen und danach lokal gespeichert. Alles läuft anschließend komplett offline auf deinem Mac."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.5))
+                     ? Loc.t("Was zum Anbieter geht, verlässt dein Gerät. Abgerechnet wird dort.")
+                     : Loc.t("Einmal von Hugging Face geladen, danach offline."))
+                    .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: 640).frame(maxWidth: .infinity)
-            .padding(.horizontal, 28).padding(.top, 42).padding(.bottom, 28)
         }
-        .background(Color.shoutWindow)
-        .scrollContentBackground(.hidden)
         .task { if !didFetch, Hardware.lokaleModelle { didFetch = true; await refreshRemote() } }
     }
 
@@ -139,19 +124,19 @@ struct ModelsView: View {
 
     private func engineSwitch(for purpose: EnginePurpose,
                               selection: Binding<String>) -> some View {
-        FieldRow(title: Loc.t("Verarbeitung"),
-                 help: selection.wrappedValue == "remote"
-                     ? Loc.t("Läuft bei einem Anbieter deiner Wahl. Standard ist dein Gerät.")
-                     : Loc.t("Läuft vollständig auf diesem Gerät. Nichts verlässt es.")) {
-            ConsoleSegmented(selection: Binding(
-                get: { selection.wrappedValue },
-                set: { neu in
-                    guard neu != selection.wrappedValue else { return }
-                    selection.wrappedValue = neu
-                    Task { await onEngineChanged(purpose) }
-                }),
-                options: [("local", Loc.t("Auf diesem Gerät")), ("remote", Loc.t("Anbieter"))])
-        }
+        ConsoleSegmented(selection: Binding(
+            get: { selection.wrappedValue },
+            set: { neu in
+                guard neu != selection.wrappedValue else { return }
+                selection.wrappedValue = neu
+                Task { await onEngineChanged(purpose) }
+            }),
+            options: [("local", Loc.t("Auf diesem Gerät")), ("remote", Loc.t("Anbieter"))],
+            led: false, fill: true)
+        .help(selection.wrappedValue == "remote"
+              ? Loc.t("Läuft bei einem Anbieter deiner Wahl. Standard ist dein Gerät.")
+              : Loc.t("Läuft vollständig auf diesem Gerät. Nichts verlässt es."))
+        .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 12)
     }
 
     // MARK: - Auf diesem Rechner gefundene Modelle
@@ -195,9 +180,9 @@ struct ModelsView: View {
                         if i < funde.count - 1 { ConsoleDivider() }
                     }
                 }
-                Text(Loc.t("Aus den durchsuchten Ordnern. Diese Modelle liegen schon auf diesem Rechner und werden nicht heruntergeladen."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.42))
-                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
+                Text(Loc.t("Liegen schon hier, kein Download nötig."))
+                    .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
+                    .padding(.leading, 4)
             }
         }
     }
@@ -209,17 +194,16 @@ struct ModelsView: View {
         let loading = loadingFormat == kennung
         return Button(action: { selectFormat(kennung) }) {
             HStack(spacing: 12) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 16)).foregroundStyle(selected ? Color.shoutLive : Color(white: 0.4))
+                RadioLED(on: selected)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kennung).font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(Color(white: 0.9))
+                        .foregroundStyle(Mono.ink)
                         .lineLimit(1).truncationMode(.middle)
                     // Gekürzt wird vorne, wie bei den durchsuchten Ordnern:
                     // Der Modellname am Ende des Pfades sagt mehr als der
                     // Heimatordner am Anfang.
                     Text(pfad.path).font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Color(white: 0.5))
+                        .foregroundStyle(Mono.inkFaint)
                         .lineLimit(1).truncationMode(.head)
                 }
                 Spacer(minLength: 8)
@@ -243,9 +227,7 @@ struct ModelsView: View {
     private var remotePanel: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Text(Loc.t("AKTUELLE MODELLE · HUGGING FACE"))
-                    .font(.system(size: 11, weight: .semibold)).tracking(0.8)
-                    .foregroundStyle(Color(white: 0.45)).padding(.leading, 4)
+                EngravedLabel(text: Loc.t("Aktuelle Modelle · Hugging Face")).padding(.leading, 4)
                 Spacer()
                 Button(action: { Task { await refreshRemote() } }) {
                     HStack(spacing: 5) {
@@ -275,17 +257,17 @@ struct ModelsView: View {
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.165)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
+            .background { MonolithSurface(radius: 16) }
 
-            Text(Loc.t("Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Modellen oben."))
-                .font(.system(size: 11)).foregroundStyle(Color(white: 0.42))
-                .fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
+            Text(Loc.t("Aus „mlx-community“, Größe geschätzt. Nur fürs Aufbereiten."))
+                .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
+                .help(Loc.t("Live aus der Hugging-Face-Bibliothek „mlx-community“ (Instruct-Modelle, 4-bit). Größe geschätzt — für die Aufbereitung; die Transkription bleibt bei den geprüften Modellen oben."))
+                .padding(.leading, 4)
         }
     }
 
     private func infoLine(_ text: String) -> some View {
-        HStack { Text(text).font(.system(size: 12)).foregroundStyle(Color(white: 0.55)); Spacer() }
+        HStack { Text(text).font(.system(size: 12)).foregroundStyle(Mono.inkMuted); Spacer() }
             .padding(.horizontal, 15).padding(.vertical, 14)
     }
 
@@ -297,18 +279,17 @@ struct ModelsView: View {
         let tooBig = (m.minRAMGB ?? 0) > ram
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 16)).foregroundStyle(selected ? Color.shoutLive : Color(white: 0.4))
+                RadioLED(on: selected)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text(m.shortName).font(.system(size: 13, weight: .medium)).foregroundStyle(Color(white: 0.9))
+                        Text(m.shortName).font(.system(size: 13, weight: .medium)).foregroundStyle(Mono.ink)
                             .lineLimit(1).truncationMode(.middle)
                         if recommended { tag(Loc.t("Aktuell beliebt"), color: .shoutLive) }
                         if tooBig { tag(Loc.t("Viel RAM nötig"), color: Color(white: 0.55)) }
                         else if !known { tag(Loc.t("Größe unbekannt"), color: Color(white: 0.55)) }
                         zustandsAbzeichen(zustand)
                     }
-                    Text(remoteSubtitle(m)).font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                    Text(remoteSubtitle(m)).font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                     herkunftsZeile(zustand)
                 }
                 Spacer(minLength: 8)
@@ -348,34 +329,41 @@ struct ModelsView: View {
 
     // MARK: - Hardware
 
+    /// Plakette des Macs: eingelassener, glühender Chip, Name und Ausstattung,
+    /// darunter die Empfehlung in einer Mulde.
     private var hardwarePanel: some View {
-        ConsolePanel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    Image(systemName: "cpu").font(.system(size: 26)).foregroundStyle(Color.shoutLive)
+        MonolithCard {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 16) {
+                    ZStack {
+                        SculptedWell(radius: 14)
+                        Image(systemName: "cpu").font(.system(size: 30, weight: .regular))
+                            .foregroundStyle(Mono.accent)
+                    }
+                    .frame(width: 54, height: 54)
+                    .shadow(color: Mono.accent.opacity(0.20), radius: 8)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(Hardware.chip).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(white: 0.95))
+                        Text(Hardware.chip).font(.system(size: 20, weight: .bold)).tracking(-0.3).foregroundStyle(Mono.ink)
                         Text(Loc.f("%d GB Arbeitsspeicher · %d Kerne", ram, Hardware.coreCount))
-                            .font(.system(size: 12)).foregroundStyle(Color(white: 0.58))
+                            .font(.system(size: 12.5)).foregroundStyle(Mono.inkMuted)
                     }
                     Spacer()
                 }
-                ConsoleDivider().padding(.horizontal, -15)
-                HStack(spacing: 8) {
+                HStack(spacing: 9) {
                     Image(systemName: Hardware.lokaleModelle ? "sparkles" : "info.circle")
-                        .font(.system(size: 12)).foregroundStyle(Color.shoutLive)
+                        .font(.system(size: 12)).foregroundStyle(Mono.accent)
                     // .init(…) macht daraus eine LocalizedStringKey — SwiftUI parst
                     // das Markdown (**fett**) weiterhin.
                     Text(.init(Hardware.lokaleModelle
-                               ? Loc.f("Empfohlen für deinen Mac: **%@** zum Transkribieren, **%@** zum Aufbereiten.",
-                                       recASR.name, recFormat.name)
-                               : Loc.t("Auf Intel-Macs laufen Transkription und Aufbereitung über einen Anbieter. Modelle auf dem Gerät brauchen einen Mac mit Apple-Chip.")))
-                        .font(.system(size: 12)).foregroundStyle(Color(white: 0.7))
+                               ? Loc.f("Empfohlen: **%@** und **%@**", recASR.name, recFormat.name)
+                               : Loc.t("Auf Intel-Macs laufen beide Schritte über einen Anbieter.")))
+                        .font(.system(size: 12.5)).foregroundStyle(Mono.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 13).padding(.vertical, 10)
+                .sculptedWell(radius: 10, depth: 0.8)
             }
-            .padding(16)
         }
     }
 
@@ -387,27 +375,37 @@ struct ModelsView: View {
                           progress: Double?, action: @escaping () -> Void) -> some View {
         let tooBig = ram < o.minRAMGB
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.system(size: 16)).foregroundStyle(selected ? Color.shoutLive : Color(white: 0.4))
+            HStack(spacing: 13) {
+                RadioLED(on: selected)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text(o.name).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Color(white: 0.9))
+                        Text(o.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Mono.ink)
                         if recommended { tag(Loc.t("Empfohlen"), color: .shoutLive) }
-                        if tooBig { tag(Loc.t("Viel RAM nötig"), color: Color(white: 0.55)) }
+                        if tooBig { tag(Loc.t("Viel RAM nötig"), color: Mono.inkMuted) }
                         zustandsAbzeichen(zustand)
                     }
-                    Text(Loc.t(o.note)).font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                    Text(Loc.t(o.note)).font(.system(size: 12.5)).foregroundStyle(Mono.inkMuted)
                     herkunftsZeile(zustand)
                 }
                 Spacer(minLength: 8)
                 if loading { loadingIndicator(progress) }
             }
-            .padding(.horizontal, 15).padding(.vertical, 12)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background { SculptedWell(radius: 12, depth: selected ? 0.7 : 1) }
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [Mono.accent.opacity(0.78), Mono.accent.opacity(0.29)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1.25)
+                        .shadow(color: Mono.accent.opacity(0.45), radius: 4)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.isSwitchingModel)
+        .animation(.easeOut(duration: 0.15), value: selected)
     }
 
     /// Fortschrittsbalken mit Prozent während des Downloads, sonst unbestimmter Spinner.
@@ -418,7 +416,7 @@ struct ModelsView: View {
                 ProgressView(value: p).progressViewStyle(.linear).frame(width: 66).tint(Color.shoutLive)
                 Text("\(Int(p * 100)) %")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color(white: 0.6)).monospacedDigit()
+                    .foregroundStyle(Mono.inkMuted).monospacedDigit()
             }
         } else {
             ProgressView().controlSize(.small).tint(Color.shoutLive)
@@ -441,7 +439,7 @@ struct ModelsView: View {
         case .nichtAuffindbar:
             // Deutlich ausgezeichnet, nicht nur ausgegraut: Hier fehlt eine
             // Platte, und das ist etwas anderes als „noch nicht geladen".
-            tag(Loc.t("Nicht auffindbar"), color: .orange)
+            tag(Loc.t("Nicht auffindbar"), color: Mono.warn)
         case .eigen, .nichtVorhanden:
             EmptyView()
         }
@@ -453,15 +451,15 @@ struct ModelsView: View {
     private func herkunftsZeile(_ zustand: ModelZustand) -> some View {
         if case .fremd(let pfad) = zustand {
             Text(pfad.path).font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(Color(white: 0.42))
+                .foregroundStyle(Mono.inkFaint)
                 .lineLimit(1).truncationMode(.head)
         }
     }
 
     private func tag(_ text: String, color: Color) -> some View {
         Text(text).font(.system(size: 10, weight: .semibold))
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Capsule().fill(color.opacity(0.18)))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .overlay(Capsule().strokeBorder(color.opacity(0.5), lineWidth: 1))
             .foregroundStyle(color)
     }
 
@@ -501,7 +499,7 @@ struct ModelsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(Loc.t("Basisordner")).font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(Color(white: 0.9))
+                        .foregroundStyle(Mono.ink)
                     // Ohne ausdrückliche Wahl steht hier der Ort, den Hugging
                     // Face ohnehin benutzt. Das ist etwas anderes als ein
                     // selbst gewählter Ordner, und nur `gewaehlterBasisordner`
@@ -511,9 +509,9 @@ struct ModelsView: View {
                     }
                 }
                 Text(pfade.basisordner.path).font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Color(white: 0.55)).lineLimit(1).truncationMode(.head)
+                    .foregroundStyle(Mono.inkMuted).lineLimit(1).truncationMode(.head)
                 Text(Loc.t("Hierhin lädt shout. selbst. Vorhandene Modelle bleiben, wo sie sind."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.42))
+                    .font(.system(size: 11)).foregroundStyle(Mono.inkFaint)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -527,11 +525,11 @@ struct ModelsView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(Loc.t("Durchsuchte Ordner")).font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(Color(white: 0.9))
+                    .foregroundStyle(Mono.ink)
                 Text(pfade.suchordner.isEmpty
                      ? Loc.t("Noch keiner. Wer schon Modelle hat, spart sich den Download.")
                      : Loc.t("Modelle aus diesen Ordnern werden mitbenutzt statt neu geladen."))
-                    .font(.system(size: 11)).foregroundStyle(Color(white: 0.55))
+                    .font(.system(size: 11)).foregroundStyle(Mono.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -547,9 +545,9 @@ struct ModelsView: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(ordner.path).font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Color(white: 0.85)).lineLimit(1).truncationMode(.head)
+                    .foregroundStyle(Mono.ink).lineLimit(1).truncationMode(.head)
                 Text(suchordnerHinweis(ordner)).font(.system(size: 11))
-                    .foregroundStyle(Color(white: 0.5))
+                    .foregroundStyle(Mono.inkFaint)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -676,5 +674,18 @@ struct ModelsView: View {
     private func selectFormat(_ id: String) {
         guard id != formatID, !model.isSwitchingModel else { return }
         Task { await onSelectFormat(id) }
+    }
+}
+
+/// Auswahl-Leuchte: eingelassener Ring, an mit glühendem Kern.
+private struct RadioLED: View {
+    var on: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(Mono.well.shadow(.inner(color: .black.opacity(0.8), radius: 2, y: 1)))
+            Circle().strokeBorder(on ? Mono.accent : Color(white: 0.32), lineWidth: 1.5)
+            if on { LED(on: true, size: 7) }
+        }
+        .frame(width: 18, height: 18)
     }
 }

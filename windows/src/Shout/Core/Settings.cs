@@ -122,6 +122,10 @@ public sealed class Settings
     /// <summary>Beim Start still nach Aktualisierungen suchen (Mac: Sparkle-Schalter).</summary>
     public bool AutoUpdateCheck { get; set; } = true;
 
+    /// <summary>Zuletzt im Fenster „Neu in shout.“ berücksichtigte Version der App
+    /// (leer = noch nie). Wird nur nach oben verschoben (Mac: whatsNew.lastSeenVersion).</summary>
+    public string WhatsNewLastSeen { get; set; } = "";
+
     // MARK: Externe Anbieter
     //
     // Beide Schritte sind GETRENNT einstellbar: Man kann lokal transkribieren und

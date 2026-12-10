@@ -266,6 +266,10 @@ internal sealed class PanelRow
     /// <summary>Hilfetext, der sich mit dem Zustand ändert (z. B. die Aufnahme-Art:
     /// „halten" erklärt sich anders als „umschalten"). Hat Vorrang vor <see cref="Help"/>.</summary>
     public Func<string>? HelpFor;
+    /// <summary>Die ausführliche Erklärung: erscheint als Tooltip, wenn der Zeiger
+    /// auf dem Zeilentitel steht — statt als langer Absatz unter jeder Einstellung
+    /// (Mac: FieldRow(tip:)).</summary>
+    public string? Tip;
     /// <summary>Bedienelement rechts (Schalter, Knopf, Dropdown …).</summary>
     public Control? Trailing;
     /// <summary>Führendes Symbol (Listen wie „In der Datei enthalten").</summary>
@@ -309,8 +313,70 @@ internal sealed class ConsolePanel : ThemedControl, IAutoHeight
             // Ein Schalter trägt keine eigene Aufschrift: ohne den Zeilentitel liest
             // ein Screenreader nur „Kontrollkästchen" vor.
             NameFromRow(row.Trailing, row.Title);
+            // Der Tooltip erreicht nur die Maus; Screenreader bekommen die Erklärung
+            // als Beschreibung des Bedienelements.
+            if (!string.IsNullOrEmpty(row.Tip)) row.Trailing.AccessibleDescription = row.Tip;
             Controls.Add(row.Trailing);
         }
+    }
+
+    public void Add(string title, string? help, Control? trailing, string? tip)
+        => Add(new PanelRow { Title = title, Help = help, Trailing = trailing, Tip = tip });
+
+    // MARK: Tooltip am Zeilentitel
+
+    private ToolTip? toolTip;
+    private PanelRow? tipRow;
+
+    /// <summary>Zeile, deren Titel unter dem Zeiger liegt — nur Zeilen mit Tip.</summary>
+    private PanelRow? RowWithTipAt(Point p)
+    {
+        var y = Title != null ? LabelHeight : 0;
+        foreach (var row in rows)
+        {
+            if (!row.IsVisible) continue;
+            var h = RowHeight(row, Width);
+            if (p.Y >= y && p.Y < y + h)
+            {
+                if (string.IsNullOrEmpty(row.Tip)) return null;
+                var left = RowPaddingH + (row.Icon != null ? IconWidth + IconGap : 0);
+                var titleWidth = MeasureText(row.Title, Theme.RowTitle, TextWidth(row, Width)).Width;
+                return p.X >= left - Scaled(4) && p.X <= left + titleWidth + Scaled(8) ? row : null;
+            }
+            y += h;
+        }
+        return null;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var row = RowWithTipAt(e.Location);
+        if (row == tipRow) return;
+        tipRow = row;
+        toolTip ??= new ToolTip { AutoPopDelay = 20000, InitialDelay = 350, ReshowDelay = 100 };
+        toolTip.Hide(this);
+        // Leerer Text schaltet den Tooltip für das Control ab.
+        toolTip.SetToolTip(this, row?.Tip ?? "");
+        Cursor = row != null ? Cursors.Help : Cursors.Default;
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        tipRow = null;
+        if (toolTip != null)
+        {
+            toolTip.Hide(this);
+            toolTip.SetToolTip(this, "");
+        }
+        Cursor = Cursors.Default;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) toolTip?.Dispose();
+        base.Dispose(disposing);
     }
 
     private static void NameFromRow(Control trailing, string title)
@@ -551,7 +617,16 @@ internal sealed class Cluster : ThemedControl, IAutoHeight
     {
         this.items = items;
         designGap = gap;
-        foreach (var item in items) Controls.Add(item);
+        foreach (var item in items)
+        {
+            Controls.Add(item);
+            // Ändert ein Knopf seine Breite (neue Aufschrift), wächst der Cluster mit.
+            item.SizeChanged += (_, _) =>
+            {
+                ApplyMetrics();
+                PerformLayout();
+            };
+        }
         ApplyMetrics();
     }
 
@@ -959,6 +1034,16 @@ internal sealed class ConsoleButton : ThemedControl
     {
         base.OnDpiChangedAfterParent(e);
         ApplyMetrics();
+    }
+
+    /// <summary>Neue Aufschrift (z. B. „Jetzt prüfen" → „Neu starten und
+    /// übernehmen"): Breite nachziehen, sonst läuft der Text aus dem Knopf.</summary>
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        AccessibleName = Text;
+        ApplyMetrics();
+        Invalidate();
     }
 
     /// <summary>Optische und funktionale Sperre (WinForms' Enabled graut Kind-Controls

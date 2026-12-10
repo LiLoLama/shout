@@ -570,5 +570,36 @@ public static class Loc
             "Like Ollama: your machine, your network.",
         ["Alles selbst eintragen — für whisper.cpp-Server, vLLM, Pauschal-Abos mit eigenem Endpunkt und alles andere OpenAI-kompatible."] =
             "Enter everything yourself — for whisper.cpp servers, vLLM, flat-rate plans with their own endpoint and anything else OpenAI-compatible.",
+
+        // MARK: Einstellungen neu geordnet — Seitenleiste, Pille, Allgemein (wortgleich zur Mac-Tabelle)
+        ["Pille"] = "Pill",
+        ["Allgemein"] = "General",
+        ["App"] = "App",
+        ["Automatisch aktualisieren"] = "Update automatically",
+        ["Jetzt prüfen"] = "Check now",
+        ["Sicherung"] = "Backup",
+        ["Daten als Datei"] = "Data as a file",
+        ["Für ein zweites Gerät, auch Mac und iPhone."] = "For a second device, including Mac and iPhone.",
+        ["Wörterbuch, Verlauf, Statistiken und Einstellungen. Beim Import werden die Daten auf diesem Gerät ersetzt."] =
+            "Dictionary, history, statistics and settings. Importing replaces the data on this device.",
+        ["Die Datei enthält deinen Verlauf im Klartext."] = "The file contains your history in plain text.",
+        ["Halten und sprechen, loslassen fügt ein."] = "Hold and speak, release to insert.",
+        ["Drücken startet, nochmal drücken fügt ein."] = "Press to start, press again to insert.",
+        ["Zweimal tippen startet, einmal tippen fügt ein."] = "Double-tap to start, tap once to insert.",
+        ["Füllwörter raus, Satzzeichen rein"] = "Filler words out, punctuation in",
+        ["„Komma“, „neue Zeile“ …"] = "“comma”, “new line” …",
+        ["Nach einer Sprechpause"] = "After a pause in speech",
+        ["Position"] = "Position",
+        ["Verhalten"] = "Behavior",
+        ["Immer zeigen"] = "Always show",
+        ["Fixieren"] = "Lock",
+        ["Oder die Pille mit der Maus ziehen."] = "Or drag the pill with the mouse.",
+
+        // MARK: Neuigkeiten
+        ["Neuigkeiten"] = "What’s New",
+        ["Keine Neuigkeiten gefunden."] = "No news found.",
+        ["Neu in shout. {0}"] = "New in shout. {0}",
+        ["Überspringen"] = "Skip",
+        ["Fertig"] = "Done",
     };
 }

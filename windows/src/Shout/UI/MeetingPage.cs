@@ -202,7 +202,7 @@ internal sealed class MeetingPage : PageBase, IRefreshablePage
         var minutes = new ConsoleToggle(settings.FileMinutesEnabled);
         minutes.Changed += on => { settings.FileMinutesEnabled = on; settings.Save(); };
         panel.Add(Loc.T("Protokoll erstellen"),
-                  app.FormatterReady
+                  app.FormatterAvailable
                       ? Loc.T("Zusätzlich zum Rohtext ein Protokoll: Zusammenfassung, Kernpunkte und der gegliederte Text. Dauert bei langen Dateien deutlich länger.")
                       : Loc.T("Das Modell zum Aufbereiten ist noch nicht geladen. Sobald es bereit ist, lässt sich der Schalter umlegen — bis dahin kommt das Rohtranskript."),
                   minutes);

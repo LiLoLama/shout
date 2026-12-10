@@ -117,9 +117,10 @@ public sealed class FileTranscriptionQueue
     /// UI-Thread wechseln (siehe FilesPage).</summary>
     public event Action? Changed;
 
-    /// <summary>Ist ein Textmodell geladen? Ohne das gibt es kein Protokoll — die
-    /// Oberfläche muss das WISSEN, sonst zeigt sie einen Knopf, der nichts tut.</summary>
-    public bool FormatterReady => formatter.IsReady;
+    /// <summary>Lässt sich ein Textmodell nutzen (geladen oder bei Bedarf ladbar)?
+    /// Ohne das gibt es kein Protokoll — die Oberfläche muss das WISSEN, sonst zeigt
+    /// sie einen Knopf, der nichts tut.</summary>
+    public bool FormatterAvailable => formatter.IsAvailable;
 
     public FileTranscriptionQueue(Transcriber transcriber, LlmFormatter formatter,
                                   PersonalDictionary dictionary)
@@ -224,7 +225,7 @@ public sealed class FileTranscriptionQueue
     /// </summary>
     public void AddMinutes(FileTranscriptionJob job)
     {
-        if (!job.CanAddMinutes || !formatter.IsReady) return;
+        if (!job.CanAddMinutes || !formatter.IsAvailable) return;
         job.Options = job.Options with { Minutes = true };
         job.MinutesOnly = true;
         job.State = FileTranscriptionJob.Phase.Minutes;
@@ -363,7 +364,7 @@ public sealed class FileTranscriptionQueue
             return;
         }
 
-        if (useMinutes && formatter.IsReady)
+        if (useMinutes && formatter.IsAvailable)
         {
             await WriteMinutesAsync(job);
             if (IsCancelled(job.Id)) { job.MarkCancelled(); Changed?.Invoke(); return; }

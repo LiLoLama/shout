@@ -88,6 +88,10 @@ public sealed class LocalTextEngine : ITextEngine
         await gate.WaitAsync(cancel);
         try
         {
+            // Noch einmal hinter der Sperre: Ein Entladen kann zwischen der Prüfung
+            // oben und hier gelaufen sein.
+            if (weights == null || modelParams == null)
+                throw new InvalidOperationException("Textmodell ist nicht geladen.");
             var executor = new StatelessExecutor(weights, modelParams);
             var prompt =
                 "<|im_start|>system\n" + system + "<|im_end|>\n" +
@@ -103,6 +107,28 @@ public sealed class LocalTextEngine : ITextEngine
             await foreach (var token in executor.InferAsync(prompt, inference, cancel))
                 output.Append(token);
             return output.ToString();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Gibt Gewichte und Puffer frei (Leerlauf). <see cref="IsReady"/> fällt auf
+    /// false, damit das nächste <see cref="PrepareAsync"/> wirklich neu lädt. Wartet
+    /// auf die eigene Sperre: Ein Aufruf, der trotz der Vorsicht im Router noch läuft,
+    /// verliert sein Modell nicht mitten im Rechnen (Mac: LocalTextEngine.unload).
+    /// </summary>
+    public async Task UnloadAsync()
+    {
+        await gate.WaitAsync();
+        try
+        {
+            weights?.Dispose();
+            weights = null;
+            modelParams = null;
+            loadedModel = null;
         }
         finally
         {

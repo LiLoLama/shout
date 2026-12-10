@@ -30,6 +30,16 @@
     <Compile Include="../../src/Shout/Core/Settings.cs" Link="Core/Settings.cs" />
     <Compile Include="../../src/Shout/Core/ModelCatalog.cs" Link="Core/ModelCatalog.cs" />
     <Compile Include="../../src/Shout/Core/StoreIO.cs" Link="Core/StoreIO.cs" />
+    <!-- Aufbereitung: der Router mit Laden bei Bedarf und Entladen im Leerlauf.
+         Die Engines selbst (llama.cpp, HTTP) bleiben draußen — getestet wird mit
+         einer Attrappe gegen das Interface. -->
+    <Compile Include="../../src/Shout/Core/LlmFormatter.cs" Link="Core/LlmFormatter.cs" />
+    <Compile Include="../../src/Shout/Core/Engines/ITextEngine.cs" Link="Core/Engines/ITextEngine.cs" />
+    <Compile Include="../../src/Shout/Core/Engines/SpeechResult.cs" Link="Core/Engines/SpeechResult.cs" />
+    <Compile Include="../../src/Shout/Core/Localization.cs" Link="Core/Localization.cs" />
+    <!-- Neuigkeiten: Parser für CHANGELOG.md und die Entscheidung fürs Fenster
+         „Neu in shout.“. -->
+    <Compile Include="../../src/Shout/Core/Changelog.cs" Link="Core/Changelog.cs" />
     <!-- Externe Anbieter: nur die Dateien ohne DPAPI und ohne Engines. Der
          Schlüsselspeicher (ProviderKeyStore) fehlt hier mit Absicht — DPAPI gibt es
          nur unter Windows, und EngineSelection kommt über den Delegaten KeySource

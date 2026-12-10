@@ -21,7 +21,7 @@ public sealed class TrayContext : ApplicationContext
 
     private readonly AudioRecorder recorder = new();
     private readonly Transcriber transcriber = new();
-    private readonly LlmFormatter formatter = new();
+    private readonly LlmFormatter formatter = new(EngineFactory.Text, TextModelLoadable);
     private readonly PersonalDictionary dictionary = new();
     private readonly DictationHistory history = new();
     private readonly StatsStore stats = new();
@@ -157,14 +157,82 @@ public sealed class TrayContext : ApplicationContext
         messageWindow = new SettingsMessageWindow(ShowSettings);
 
         // Erststart: Assistent statt Hauptfenster (wie am Mac).
+        freshInstall = !Settings.Shared.OnboardingDone;
         if (!Settings.Shared.OnboardingDone) ShowOnboarding();
         else if (openSettings) ShowSettings();
+
+        // „Neu in shout.“: erst nach dem Start, nie mitten in eine Aufnahme.
+        whatsNewTimer.Tick += (_, _) =>
+        {
+            whatsNewTimer.Stop();
+            ShowWhatsNewIfNeeded();
+        };
+        whatsNewTimer.Start();
 
         Updates.Changed += () => ui.Post(_ => UpdateStateChanged(), null);
         // Stiller Start-Check wie Sparkle am Mac: sucht und lädt im Hintergrund,
         // meldet sich erst, wenn eine Version bereitliegt. Abschaltbar wie dort.
         if (Updates.IsSupported && Settings.Shared.AutoUpdateCheck)
             _ = Task.Run(Updates.CheckAndDownloadAsync);
+    }
+
+    // MARK: Neuigkeiten
+
+    /// <summary>Allererster Start (Assistent läuft) — dann zeigt „Neu in shout.“ nichts.</summary>
+    private readonly bool freshInstall;
+    private readonly System.Windows.Forms.Timer whatsNewTimer = new() { Interval = 2000 };
+    private WhatsNewForm? whatsNewForm;
+    private List<ChangelogEntry>? changelog;
+
+    /// <summary>Das mitgelieferte Update-Log (windows/CHANGELOG.md), einmal gelesen.</summary>
+    public IReadOnlyList<ChangelogEntry> Changelog
+    {
+        get
+        {
+            if (changelog != null) return changelog;
+            ChangelogParser.OnSkipped = header => StoreIO.Log($"Abschnitt im Update-Log übersprungen: {header}");
+            changelog = ChangelogParser.LoadBundled();
+            return changelog;
+        }
+    }
+
+    /// <summary>
+    /// Zeigt einmal die hervorgehobenen Neuerungen seit der zuletzt gesehenen Version
+    /// (Mac: showWhatsNewIfNeeded). Aufnahme und Verarbeitung halten das Fenster
+    /// zurück — der Fokus gehört dem Diktat; dann in drei Sekunden erneut.
+    /// </summary>
+    private void ShowWhatsNewIfNeeded()
+    {
+        if (whatsNewForm is { IsDisposed: false }) return;
+        if (AppVersion.Parse(Updates.CurrentVersion) is not { } current) return;
+        if (onboardingForm is { IsDisposed: false } || state is State.Recording or State.Working)
+        {
+            if (!freshInstall)
+            {
+                whatsNewTimer.Interval = 3000;
+                whatsNewTimer.Start();
+                return;
+            }
+        }
+
+        var s = Settings.Shared;
+        var lastSeen = AppVersion.Parse(s.WhatsNewLastSeen);
+        var show = WhatsNewDecider.EntriesToShow(Changelog, lastSeen, current, freshInstall);
+
+        // Gemerkt wird sofort: Ein Absturz oder Beenden bei offenem Fenster soll es
+        // nicht bei jedem Start wieder aufpoppen lassen.
+        var seen = WhatsNewDecider.MarkSeen(lastSeen, current).ToString();
+        if (s.WhatsNewLastSeen != seen)
+        {
+            s.WhatsNewLastSeen = seen;
+            s.Save();
+        }
+        if (show.Count == 0) return;
+
+        whatsNewForm = new WhatsNewForm(show);
+        whatsNewForm.FormClosed += (_, _) => whatsNewForm = null;
+        whatsNewForm.Show();
+        whatsNewForm.Activate();
     }
 
     // MARK: Aktualisierung
@@ -285,6 +353,10 @@ public sealed class TrayContext : ApplicationContext
             StoreIO.Log($"Modell-Ladefehler: {ex.Message}");
         }
 
+        // Mit Aufbereitung wird das Textmodell geladen und bleibt geladen. Ohne lädt
+        // es erst, wenn jemand es braucht (Protokoll, Sprachprofil), und geht nach
+        // zehn Minuten Leerlauf wieder aus dem Speicher (Mac: startFormatter).
+        formatter.SetKeepLoaded(Settings.Shared.FormattingEnabled);
         if (Settings.Shared.FormattingEnabled)
         {
             await formatter.LoadAsync(reset: reset);
@@ -292,6 +364,49 @@ public sealed class TrayContext : ApplicationContext
             // die einmalige Einrichtung des Ausführers mit.
             await formatter.WarmUpAsync();
         }
+        else if (reset)
+        {
+            // Gerät ↔ Anbieter gewechselt: Die Engine muss trotzdem neu gebaut werden,
+            // sonst liefe das nächste Protokoll noch über die alte Wahl.
+            await formatter.ReplaceEngineAsync();
+        }
+        else if (formatter.IsReady)
+        {
+            // Gerade bei Bedarf geladen, und ein anderes Modell wurde gewählt: wechseln
+            // (gleiches Modell = nichts zu tun). Der Leerlauf-Timer läuft danach neu.
+            await formatter.LoadAsync();
+        }
+    }
+
+    /// <summary>
+    /// Ließe sich das Textmodell ohne Weiteres laden? Bei einem Anbieter ja; lokal nur,
+    /// wenn die Modelldatei schon da ist. Ein Protokoll-Knopf soll nicht still einen
+    /// Download von mehreren GB anstoßen — dafür gibt es den Schalter „Text
+    /// automatisch aufräumen“ und die Seite Modelle.
+    /// </summary>
+    private static bool TextModelLoadable()
+    {
+        // Erst die billige Einstellung, dann die Schlüsselprüfung (DPAPI) — die
+        // Oberfläche fragt das bei jeder Fortschrittsmeldung.
+        if (Settings.Shared.FormatEngine == "remote" && EngineSelection.Decide(EnginePurpose.Text).IsRemote)
+            return true;
+        var model = ModelCatalog.LlmById(Settings.Shared.LlmModel) ?? ModelCatalog.RecommendedLlm();
+        return ModelCatalog.IsDownloaded(model);
+    }
+
+    /// <summary>
+    /// Der Schalter der Aufbereitung wurde umgelegt (Menü, Einstellungen,
+    /// Backup-Import). Wirkt sofort: an = laden und geladen halten, aus = der
+    /// Leerlauf-Timer läuft an und gibt das Modell nach zehn Minuten frei
+    /// (Mac: formattingSwitched).
+    /// </summary>
+    public void FormattingSwitched()
+    {
+        var on = Settings.Shared.FormattingEnabled;
+        formatter.SetKeepLoaded(on);
+        ui.Post(_ => UpdateMenu(), null);
+        if (on)
+            _ = Task.Run(async () => { await formatter.LoadAsync(); await formatter.WarmUpAsync(); });
     }
 
     /// <summary>
@@ -325,9 +440,12 @@ public sealed class TrayContext : ApplicationContext
     /// <summary>Modell-Laden fehlgeschlagen (Assistent bietet „erneut versuchen").</summary>
     public bool ModelFailed => state == State.Failed;
 
-    /// <summary>Ist das KI-Textmodell geladen? Ohne das gibt es kein Sprachprofil
-    /// (und das Modell wird nur geladen, wenn die Aufbereitung eingeschaltet ist).</summary>
+    /// <summary>Ist das KI-Textmodell geladen?</summary>
     public bool FormatterReady => formatter.IsReady;
+
+    /// <summary>Lässt sich das Textmodell nutzen — geladen oder bei Bedarf ladbar?
+    /// Danach richten sich Protokoll-Schalter, Protokoll-Knopf und Sprachprofil.</summary>
+    public bool FormatterAvailable => formatter.IsAvailable;
 
     /// <summary>Womit gerade transkribiert wird — „Whisper Small" oder
     /// „whisper-large-v3 · Groq".</summary>
@@ -336,8 +454,8 @@ public sealed class TrayContext : ApplicationContext
     /// <summary>Womit gerade aufbereitet wird.</summary>
     public string FormatterName => formatter.DisplayName;
 
-    /// <summary>Erzeugt „Dein Sprachprofil" aus einer Textprobe des Verlaufs.
-    /// null = kein Modell geladen oder Erzeugung fehlgeschlagen.</summary>
+    /// <summary>Erzeugt „Dein Sprachprofil" aus einer Textprobe des Verlaufs. Lädt das
+    /// Modell bei Bedarf. null = Modell nicht ladbar oder Erzeugung fehlgeschlagen.</summary>
     public Task<string?> DescribeVoiceAsync(string sample) => formatter.DescribeVoiceAsync(sample);
 
     /// <summary>Warteschlange der Datei-Transkriptionen (Seite „Dateien"). Teilt sich
@@ -500,8 +618,7 @@ public sealed class TrayContext : ApplicationContext
         s.Save();
         UpdateMenu();
         settingsForm?.RefreshStatus();
-        if (s.FormattingEnabled)
-            _ = Task.Run(async () => { await formatter.LoadAsync(); await formatter.WarmUpAsync(); });
+        FormattingSwitched();
     }
 
     // MARK: Aufnahme
@@ -766,6 +883,7 @@ public sealed class TrayContext : ApplicationContext
     {
         SystemEvents.SessionEnding -= OnSessionEnding;
         armedTimer.Dispose();
+        whatsNewTimer.Dispose();
         SaveRunningMeeting();
         fileQueue?.CancelAll();
         tray.Visible = false;

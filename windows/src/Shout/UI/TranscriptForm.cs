@@ -106,7 +106,7 @@ internal sealed class TranscriptForm : Form
         minutesButton = new ConsoleButton(Loc.T("Protokoll erstellen"));
         minutesButton.Click2 += () =>
         {
-            if (!queue.FormatterReady)
+            if (!queue.FormatterAvailable)
             {
                 ShowStatus(Loc.T("Dafür wird das Modell zum Aufbereiten gebraucht — schalte „Text automatisch aufräumen“ ein."));
                 return;
@@ -198,7 +198,7 @@ internal sealed class TranscriptForm : Form
         // Ohne geladenes Textmodell tut der Knopf nichts. Sichtbar bleibt er, damit
         // die Funktion auffindbar ist — aber er sagt jetzt, was fehlt, statt still
         // zu bleiben (die Aufbereitung ist unter Windows standardmäßig AUS).
-        minutesButton.SetEnabled(job.CanAddMinutes && !running && queue.FormatterReady);
+        minutesButton.SetEnabled(job.CanAddMinutes && !running && queue.FormatterAvailable);
 
         if (running)
             status.Text = $"{Loc.T("Protokoll wird erstellt …")} {(int)Math.Round(job.Progress * 100)} %";

@@ -30,6 +30,10 @@
     <EmbeddedResource Include="..\..\..\Resources\Audio\Rec_start.mp3" LogicalName="Rec_start.mp3" />
     <EmbeddedResource Include="..\..\..\Resources\Audio\Rec_stop.mp3" LogicalName="Rec_stop.mp3" />
     <EmbeddedResource Include="..\..\..\Resources\Audio\Error_sound.mp3" LogicalName="Error_sound.mp3" />
+    <!-- Update-Log der Windows-App für die Seite „Neuigkeiten“ und das Fenster
+         „Neu in shout.“. Eigene Datei (windows/CHANGELOG.md), weil die Windows-App
+         eigene Versionsnummern hat; eingebettet, damit die Portable-Exe sie mitbringt. -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
   </ItemGroup>
 
   <ItemGroup>

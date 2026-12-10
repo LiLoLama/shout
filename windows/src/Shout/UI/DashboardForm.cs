@@ -10,7 +10,7 @@ namespace Shout.UI;
 /// </summary>
 internal sealed class DashboardForm : Form
 {
-    internal enum Tab { Aufnahme, Meeting, Dateien, Woerterbuch, Verlauf, Statistik, Modelle, Sync, Unterstuetzen }
+    internal enum Tab { Aufnahme, Pille, Meeting, Dateien, Woerterbuch, Verlauf, Statistik, Modelle, Allgemein, Neuigkeiten }
 
     private readonly TrayContext app;
     private readonly Sidebar sidebar;
@@ -41,6 +41,7 @@ internal sealed class DashboardForm : Form
         host.Dock = DockStyle.Fill;
 
         pages[Tab.Aufnahme] = new RecordingPage(app, this);
+        pages[Tab.Pille] = new PillPage(app);
         pages[Tab.Meeting] = new MeetingPage(app, app.FileQueue, app.MeetingRecorder);
         pages[Tab.Dateien] = new FilesPage(app, app.FileQueue);
         pages[Tab.Woerterbuch] = new DictionaryPage(dictionary);
@@ -64,8 +65,8 @@ internal sealed class DashboardForm : Form
         pages[Tab.Verlauf] = historyPage;
         pages[Tab.Statistik] = new StatisticsPage(app, stats, history, dictionary);
         pages[Tab.Modelle] = new ModelsPage(app);
-        pages[Tab.Sync] = new SyncPage(dictionary, history, stats);
-        pages[Tab.Unterstuetzen] = new SupportPage(app);
+        pages[Tab.Allgemein] = new GeneralPage(app, dictionary, history, stats);
+        pages[Tab.Neuigkeiten] = new NewsPage(app);
 
         foreach (var page in pages.Values)
         {
@@ -159,7 +160,7 @@ internal sealed class DashboardForm : Form
         sidebar.Invalidate();
     }
 
-    /// <summary>Aktualisierungs-Abschnitt auf der Unterstützen-Seite nachziehen.</summary>
+    /// <summary>Aktualisierungs-Zeile auf der Seite „Allgemein“ nachziehen.</summary>
     public void RefreshUpdateState()
     {
         if (InvokeRequired)
@@ -167,8 +168,8 @@ internal sealed class DashboardForm : Form
             BeginInvoke(RefreshUpdateState);
             return;
         }
-        if (pages.TryGetValue(Tab.Unterstuetzen, out var page) && page is SupportPage support)
-            support.RefreshUpdateState();
+        if (pages.TryGetValue(Tab.Allgemein, out var page) && page is GeneralPage general)
+            general.RefreshUpdateState();
     }
 
     /// <summary>Wörterbuch-Seite neu aufbauen — nach dem Lernen aus einer Korrektur.</summary>
@@ -312,29 +313,49 @@ internal interface IRefreshablePage
 
 /// <summary>
 /// Graphit-Seitenleiste: Wortmarke „shout." mit Open-Source-Abzeichen, Statuszeile
-/// und die Navigationszeilen — aktive Zeile in der Signalfarbe hinterlegt.
+/// und die Navigationszeilen in Gruppen — aktive Zeile in der Signalfarbe hinterlegt
+/// (Mac: DashboardView.sidebar mit navGroup).
 /// </summary>
 internal sealed class Sidebar : ThemedControl
 {
     /// <summary>
-    /// Die Navigationseinträge. Die Titel stehen hier auf DEUTSCH und werden erst
-    /// beim Zeichnen übersetzt: ein statisches Feld wird beim Laden der Klasse
-    /// einmalig ausgewertet und würde nach einem Sprachwechsel in der alten
-    /// Sprache stehen bleiben.
+    /// Die Navigationseinträge, in Gruppen wie am Mac. Die Titel stehen hier auf
+    /// DEUTSCH und werden erst beim Zeichnen übersetzt: ein statisches Feld wird beim
+    /// Laden der Klasse einmalig ausgewertet und würde nach einem Sprachwechsel in der
+    /// alten Sprache stehen bleiben.
     /// </summary>
-    private static readonly (DashboardForm.Tab Tab, string Title, Icons.Kind Icon)[] Items =
+    private static readonly (DashboardForm.Tab Tab, string Title, Icons.Kind Icon)[][] Groups =
     {
-        (DashboardForm.Tab.Aufnahme, "Aufnahme & Text", Icons.Kind.Mic),
-        (DashboardForm.Tab.Meeting, "Meeting", Icons.Kind.Mic),
-        (DashboardForm.Tab.Dateien, "Dateien", Icons.Kind.Insert),
-        (DashboardForm.Tab.Woerterbuch, "Wörterbuch", Icons.Kind.Book),
-        (DashboardForm.Tab.Verlauf, "Verlauf", Icons.Kind.History),
-        (DashboardForm.Tab.Statistik, "Statistiken", Icons.Kind.Chart),
-        (DashboardForm.Tab.Modelle, "Modelle", Icons.Kind.Chip),
-        (DashboardForm.Tab.Sync, "Sync & Geräte", Icons.Kind.Sync),
-        (DashboardForm.Tab.Unterstuetzen, "Unterstützen", Icons.Kind.Heart),
+        new[]
+        {
+            (DashboardForm.Tab.Aufnahme, "Aufnahme & Text", Icons.Kind.Mic),
+            (DashboardForm.Tab.Pille, "Pille", Icons.Kind.Capsule),
+            (DashboardForm.Tab.Meeting, "Meeting", Icons.Kind.Mic),
+        },
+        new[]
+        {
+            (DashboardForm.Tab.Dateien, "Dateien", Icons.Kind.Insert),
+            (DashboardForm.Tab.Woerterbuch, "Wörterbuch", Icons.Kind.Book),
+        },
+        new[]
+        {
+            (DashboardForm.Tab.Verlauf, "Verlauf", Icons.Kind.History),
+            (DashboardForm.Tab.Statistik, "Statistiken", Icons.Kind.Chart),
+            (DashboardForm.Tab.Modelle, "Modelle", Icons.Kind.Chip),
+        },
+        new[]
+        {
+            (DashboardForm.Tab.Allgemein, "Allgemein", Icons.Kind.Gear),
+            (DashboardForm.Tab.Neuigkeiten, "Neuigkeiten", Icons.Kind.Sparkle),
+        },
     };
 
+    /// <summary>Alle Einträge flach, mit der Nummer ihrer Gruppe.</summary>
+    private static readonly (DashboardForm.Tab Tab, string Title, Icons.Kind Icon, int Group)[] Items =
+        Groups.SelectMany((group, g) => group.Select(i => (i.Tab, i.Title, i.Icon, g))).ToArray();
+
+    /// <summary>Abstand zwischen zwei Gruppen.</summary>
+    private const int GroupGap = 12;
     private const int NavTop = 110;
     private const int RowHeight = 32;
     private const int OuterPad = 10;
@@ -367,7 +388,8 @@ internal sealed class Sidebar : ThemedControl
     }
 
     private static Rectangle RowRect(int index, int width) =>
-        new(OuterPad, NavTop + index * RowHeight, width - OuterPad * 2, RowHeight - 2);
+        new(OuterPad, NavTop + index * RowHeight + Items[index].Group * GroupGap,
+            width - OuterPad * 2, RowHeight - 2);
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -434,7 +456,7 @@ internal sealed class Sidebar : ThemedControl
         // Navigationszeilen
         for (var i = 0; i < Items.Length; i++)
         {
-            var (tab, title, icon) = Items[i];
+            var (tab, title, icon, _) = Items[i];
             var row = RowRect(i, Width);
             var isActive = tab == Active;
 

@@ -92,6 +92,9 @@ public sealed class RemoteTextEngine : ITextEngine
     /// <summary>Nichts zu geben: Der <see cref="HttpClient"/> ist geteilt bzw.
     /// hereingereicht und überlebt die Engine — ihn hier zu schließen würde die nächste
     /// Engine mit abwürgen.</summary>
+    /// <summary>Beim Anbieter liegt nichts im Speicher, also gibt es nichts freizugeben.</summary>
+    public Task UnloadAsync() => Task.CompletedTask;
+
     public void Dispose() { }
 
     // MARK: Aufruf

@@ -9,6 +9,11 @@ namespace Shout.Core;
 /// <para>Grundprinzip unverändert: NIEMALS blockieren. Ist keine Engine bereit, das
 /// Diktat zu kurz oder tritt ein Fehler auf, kommt der Rohtext zurück.</para>
 ///
+/// <para>Laden bei Bedarf, Entladen im Leerlauf: Ist die Aufbereitung an
+/// (<see cref="SetKeepLoaded"/>), bleibt das lokale Modell geladen. Ist sie aus, lädt
+/// es erst, wenn jemand es braucht (Protokoll, Sprachprofil), und wird nach zehn
+/// Minuten ohne Nutzung wieder freigegeben. JEDE Nutzung lädt vorher bei Bedarf.</para>
+///
 /// <para>Weil die Engine ausgetauscht wird und nicht der Router, greifen
 /// <see cref="FormattingGuard"/> und <see cref="TextChunker"/> automatisch auch
 /// bei Cloud-Modellen: Ein Anbieter-Modell, das auf das Diktat antwortet statt es
@@ -20,42 +25,259 @@ public sealed class LlmFormatter : IDisposable
     /// Anbieter, Geld).</summary>
     private const int MinCharsForFormatting = 40;
 
+    /// <summary>So lange darf das Modell ungenutzt geladen bleiben, bevor es wieder
+    /// freigegeben wird — nur wenn die Aufbereitung nicht dauerhaft an ist
+    /// (Mac: Formatter.Config.idleUnloadSeconds = 600).</summary>
+    public static readonly TimeSpan DefaultIdleUnload = TimeSpan.FromMinutes(10);
+
     private readonly Func<ITextEngine> build;
+    private readonly Func<bool> canLoad;
+    private readonly TimeSpan idleUnload;
     private ITextEngine engine;
 
-    /// <param name="build">Woher die Engine kommt. Vorgabe ist die Fabrik, die die
-    /// Einstellung „auf diesem Gerät" gegen „Anbieter" liest; für Tests einsetzbar.</param>
-    public LlmFormatter(Func<ITextEngine>? build = null)
+    /// <summary>Verkettet Laden, Engine-Wechsel und Entladen. Ohne sie könnten zwei
+    /// Aufrufe parallel dasselbe Mehr-GB-Modell laden, oder das Entladen fiele mitten
+    /// in ein Laden.</summary>
+    private readonly SemaphoreSlim loadGate = new(1, 1);
+    private readonly object stateLock = new();
+
+    /// <summary>true, solange die Diktat-Aufbereitung an ist: Dann bleibt das Modell
+    /// geladen, und der Leerlauf-Timer entlädt nicht.</summary>
+    private bool keepLoaded;
+    /// <summary>Laufende Nutzungen (Diktat, Protokoll, Sprachprofil, ausdrückliches
+    /// Laden). Entladen wird nur bei 0 — sonst fiele unter einem laufenden Aufruf das
+    /// Modell weg.</summary>
+    private int activeCalls;
+    private volatile bool loading;
+    private CancellationTokenSource? idleTimer;
+    private bool disposed;
+
+    /// <param name="build">Woher die Engine kommt — in der App die Fabrik, die die
+    /// Einstellung „auf diesem Gerät" gegen „Anbieter" liest; im Test eine Attrappe.</param>
+    /// <param name="canLoad">Ließe sich das Modell ohne Weiteres laden (Datei liegt
+    /// schon da, oder ein Anbieter ist eingerichtet)? Grundlage für
+    /// <see cref="IsAvailable"/>.</param>
+    /// <param name="idleUnload">Leerlauf bis zum Freigeben; Vorgabe 10 Minuten.</param>
+    public LlmFormatter(Func<ITextEngine> build, Func<bool>? canLoad = null, TimeSpan? idleUnload = null)
     {
-        this.build = build ?? EngineFactory.Text;
-        engine = this.build();
+        this.build = build;
+        this.canLoad = canLoad ?? (() => false);
+        this.idleUnload = idleUnload ?? DefaultIdleUnload;
+        engine = build();
     }
 
+    /// <summary>Modell geladen bzw. Anbieter erreichbar — jetzt, in diesem Moment.</summary>
     public bool IsReady => engine.IsReady;
+
+    /// <summary>Läuft gerade ein Laden (Start, Modellwechsel, Laden bei Bedarf)?</summary>
+    public bool IsLoading => loading;
+
+    /// <summary>
+    /// Lässt sich ein Protokoll oder Sprachprofil erstellen? Wahr, wenn das Modell
+    /// geladen ist ODER sich bei Bedarf laden lässt. Die Oberfläche fragt das, nicht
+    /// <see cref="IsReady"/>: Bei ausgeschalteter Aufbereitung ist das Modell meist
+    /// nicht geladen, wird aber gebraucht und dann geladen (Mac: textModelConfigured).
+    /// </summary>
+    public bool IsAvailable => engine.IsReady || canLoad();
 
     /// <summary>Was in der Oberfläche steht, z. B. „Qwen 2.5 (3B)" oder
     /// „gpt-5-mini · OpenAI".</summary>
     public string DisplayName => engine.DisplayName;
 
-    /// <summary>Lädt bzw. verbindet. <paramref name="reset"/> baut die Engine neu —
-    /// nötig, wenn der Nutzer zwischen Gerät und Anbieter gewechselt hat.</summary>
+    /// <summary>
+    /// Lädt bzw. verbindet. <paramref name="reset"/> baut die Engine neu — nötig, wenn
+    /// der Nutzer zwischen Gerät und Anbieter gewechselt hat. Zählt als Nutzung: Der
+    /// Leerlauf-Timer entlädt währenddessen nicht und läuft danach neu an.
+    /// </summary>
     public async Task LoadAsync(Action<double>? onProgress = null, bool reset = false,
                                 CancellationToken cancel = default)
     {
-        if (reset)
+        BeginUse();
+        try
+        {
+            await LoadCoreAsync(onProgress, reset, ifNeeded: false, cancel);
+        }
+        finally
+        {
+            EndUse();
+        }
+    }
+
+    /// <summary>
+    /// Baut die Engine neu, OHNE zu laden — für einen Wechsel zwischen Gerät und
+    /// Anbieter bei ausgeschalteter Aufbereitung. Die alte Engine wird freigegeben;
+    /// geladen wird erst, wenn jemand das Modell braucht.
+    /// </summary>
+    public async Task ReplaceEngineAsync()
+    {
+        await loadGate.WaitAsync();
+        try
         {
             var old = engine;
             engine = build();
             old.Dispose();
         }
-        await engine.PrepareAsync(onProgress, cancel);
+        finally
+        {
+            loadGate.Release();
+        }
     }
 
     public Task WarmUpAsync(CancellationToken cancel = default) => engine.WarmUpAsync(cancel);
 
+    // MARK: Laden bei Bedarf, Entladen im Leerlauf
+
+    /// <summary>
+    /// true = Aufbereitung an, das Modell bleibt geladen. false startet den
+    /// Leerlauf-Timer, falls schon etwas geladen ist — wirkt also sofort, ohne dass
+    /// jemand das Modell erst noch einmal benutzen müsste (Mac: setKeepLoaded).
+    /// </summary>
+    public void SetKeepLoaded(bool keep)
+    {
+        lock (stateLock)
+        {
+            keepLoaded = keep;
+            if (keep) CancelIdleTimer();
+            else RestartIdleTimer();
+        }
+    }
+
+    /// <summary>Stand von <see cref="SetKeepLoaded"/>: true = Modell bleibt geladen.</summary>
+    public bool KeepLoaded
+    {
+        get { lock (stateLock) return keepLoaded; }
+    }
+
+    private async Task LoadCoreAsync(Action<double>? onProgress, bool reset, bool ifNeeded,
+                                     CancellationToken cancel)
+    {
+        await loadGate.WaitAsync(cancel);
+        loading = true;
+        try
+        {
+            // Gleichzeitige Aufrufe reihen sich hier ein; erst hinter der Sperre zeigt
+            // sich, ob das Laden des Vorgängers schon gereicht hat.
+            if (ifNeeded && !reset && engine.IsReady) return;
+            if (reset)
+            {
+                var old = engine;
+                engine = build();
+                old.Dispose();
+            }
+            await engine.PrepareAsync(onProgress, cancel);
+        }
+        finally
+        {
+            loading = false;
+            loadGate.Release();
+        }
+    }
+
+    /// <summary>Lädt das Modell, falls es nicht bereit ist (Mac: ensureLoaded).</summary>
+    private Task EnsureLoadedAsync(CancellationToken cancel)
+        => engine.IsReady ? Task.CompletedTask : LoadCoreAsync(null, reset: false, ifNeeded: true, cancel);
+
+    /// <summary>Klammert eine Nutzung: zählt sie und hält den Leerlauf-Timer an
+    /// (Mac: usingModel). Gegenstück ist <see cref="EndUse"/>.</summary>
+    private void BeginUse()
+    {
+        lock (stateLock)
+        {
+            activeCalls++;
+            CancelIdleTimer();
+        }
+    }
+
+    private void EndUse()
+    {
+        lock (stateLock)
+        {
+            activeCalls--;
+            RestartIdleTimer();
+        }
+    }
+
+    /// <summary>Nur unter <see cref="stateLock"/> aufrufen.</summary>
+    private void CancelIdleTimer()
+    {
+        idleTimer?.Cancel();
+        idleTimer?.Dispose();
+        idleTimer = null;
+    }
+
+    /// <summary>Nur unter <see cref="stateLock"/> aufrufen.</summary>
+    private void RestartIdleTimer()
+    {
+        CancelIdleTimer();
+        if (disposed || keepLoaded || activeCalls > 0 || !engine.IsReady) return;
+        var timer = new CancellationTokenSource();
+        idleTimer = timer;
+        _ = UnloadAfterIdleAsync(timer.Token);
+    }
+
+    private async Task UnloadAfterIdleAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(idleUnload, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        await UnloadIfIdleAsync(token);
+    }
+
+    /// <summary>
+    /// Entladen läuft hinter derselben Sperre wie das Laden und nur ohne laufende
+    /// Aufrufe. Wer <see cref="BeginUse"/> ruft, bevor er lädt, sieht entweder noch
+    /// nichts (dann überspringt das Entladen) oder wartet an der Sperre und lädt
+    /// danach neu. Ein Aufruf trifft so nie auf ein entladenes Modell.
+    /// </summary>
+    private async Task UnloadIfIdleAsync(CancellationToken token)
+    {
+        try
+        {
+            await loadGate.WaitAsync(token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+        try
+        {
+            lock (stateLock)
+            {
+                if (token.IsCancellationRequested || disposed || keepLoaded || activeCalls > 0) return;
+            }
+            if (!engine.IsReady) return;
+            await engine.UnloadAsync();
+            StoreIO.Log("Textmodell im Leerlauf freigegeben");
+        }
+        catch (Exception ex)
+        {
+            StoreIO.Log($"Textmodell nicht freigegeben: {ex.Message}");
+        }
+        finally
+        {
+            loadGate.Release();
+        }
+    }
+
+    // MARK: Aufbereitung
+
     /// <summary>
     /// Liefert bereinigten Text — oder den (getrimmten) Rohtext bei kurzem Diktat,
     /// fehlender Engine oder jedem Fehler.
+    ///
+    /// <para>Lädt bei Bedarf nach: War das Modell im Leerlauf entladen, kommt nicht
+    /// still der Rohtext zurück (der Fehler, den das iPhone hatte). Nur wenn gerade
+    /// ohnehin geladen wird (Start, Modellwechsel), wartet das Diktat nicht darauf —
+    /// niemals blockieren.</para>
     ///
     /// <para><paramref name="appHint"/> ist der Name des Programms, in das eingefügt
     /// wird; daraus entsteht der Register-Hinweis (E-Mail formell, Chat knapp,
@@ -66,18 +288,28 @@ public sealed class LlmFormatter : IDisposable
                                           CancellationToken cancel = default)
     {
         var text = raw.Trim();
-        if (!engine.IsReady) return text;
         if (text.Length < MinCharsForFormatting) return text;
 
-        var parts = TextChunker.Chunks(text, engine.ChunkTargetLength, engine.ChunkMinLength);
-        if (parts.Count == 0) return text;
+        BeginUse();
+        try
+        {
+            if (!loading) await EnsureLoadedAsync(cancel);
+            if (!engine.IsReady) return text;
 
-        var pieces = new List<string>(parts.Count);
-        foreach (var part in parts)
-            pieces.Add(await FormatChunkAsync(part, termHint, appHint, cancel));
+            var parts = TextChunker.Chunks(text, engine.ChunkTargetLength, engine.ChunkMinLength);
+            if (parts.Count == 0) return text;
 
-        var joined = TextChunker.JoinFormatted(pieces);
-        return joined.Length == 0 ? text : joined;
+            var pieces = new List<string>(parts.Count);
+            foreach (var part in parts)
+                pieces.Add(await FormatChunkAsync(part, termHint, appHint, cancel));
+
+            var joined = TextChunker.JoinFormatted(pieces);
+            return joined.Length == 0 ? text : joined;
+        }
+        finally
+        {
+            EndUse();
+        }
     }
 
     /// <summary>Formatiert EINEN Abschnitt. Bei leerer, fremder oder verschluckter
@@ -105,26 +337,37 @@ public sealed class LlmFormatter : IDisposable
 
     /// <summary>
     /// „Dein Sprachprofil": beschreibt den Diktierstil aus einer Textprobe
-    /// (Mac: Formatter.describeVoice). Liefert null, wenn keine Engine bereit ist
-    /// oder etwas schiefgeht — die Statistik-Seite zeigt dann einen Hinweis.
+    /// (Mac: Formatter.describeVoice). Lädt das Modell bei Bedarf. Liefert null, wenn
+    /// es sich nicht laden lässt oder etwas schiefgeht — die Statistik-Seite zeigt dann einen Hinweis.
     /// Anders als <see cref="FormatAsync"/> gilt hier KEINE Mindestlänge; die Probe
     /// kommt aus dem Verlauf und ist ohnehin lang.
     /// </summary>
     public async Task<string?> DescribeVoiceAsync(string sample, CancellationToken cancel = default)
     {
         var text = sample.Trim();
-        if (!engine.IsReady || text.Length == 0) return null;
-        // Wärmer als die Bereinigung (0,2): hier soll ein lesbarer Absatz
-        // entstehen, keine wortgetreue Umschrift.
-        return await RespondAsync(VoicePrompt(), text, 0.6f, 260, cancel);
+        if (text.Length == 0) return null;
+        BeginUse();
+        try
+        {
+            await EnsureLoadedAsync(cancel);
+            if (!engine.IsReady) return null;
+            // Wärmer als die Bereinigung (0,2): hier soll ein lesbarer Absatz
+            // entstehen, keine wortgetreue Umschrift.
+            return await RespondAsync(VoicePrompt(), text, 0.6f, 260, cancel);
+        }
+        finally
+        {
+            EndUse();
+        }
     }
 
     /// <summary>
     /// Macht aus einem Datei-Transkript ein Protokoll: Zusammenfassung, Kernpunkte,
     /// darunter der gegliederte Volltext (Mac: Formatter.minutes).
     ///
-    /// <para>Liefert <c>null</c>, wenn keine Engine bereit ist oder nichts Brauchbares
-    /// herauskam. Bewusst null statt des Rohtexts: Wer den Rohtext zurückbekommt,
+    /// <para>Lädt das Modell bei Bedarf — auch bei ausgeschalteter Aufbereitung; nach
+    /// zehn Minuten ohne Nutzung wird es wieder freigegeben. Liefert <c>null</c>, wenn
+    /// es sich nicht laden lässt oder nichts Brauchbares herauskam. Bewusst null statt des Rohtexts: Wer den Rohtext zurückbekommt,
     /// sieht in der Oberfläche zwei identische Fassungen und hält das für ein
     /// kaputtes Protokoll.</para>
     ///
@@ -137,8 +380,23 @@ public sealed class LlmFormatter : IDisposable
                                             CancellationToken cancel = default)
     {
         var text = raw.Trim();
-        if (!engine.IsReady || text.Length == 0) return null;
+        if (text.Length == 0) return null;
+        BeginUse();
+        try
+        {
+            await EnsureLoadedAsync(cancel);
+            if (!engine.IsReady) return null;
+            return await MinutesCoreAsync(text, termHint, onProgress, cancel);
+        }
+        finally
+        {
+            EndUse();
+        }
+    }
 
+    private async Task<string?> MinutesCoreAsync(string text, string? termHint,
+                                                 Action<double>? onProgress, CancellationToken cancel)
+    {
         // Größere Abschnitte als beim Diktat: Das Modell soll hier gliedern und
         // verdichten, nicht Wort für Wort putzen — und jeder Aufruf kostet Zeit.
         var parts = TextChunker.Chunks(text, engine.ChunkTargetLength * 2, engine.ChunkMinLength * 2);
@@ -295,5 +553,13 @@ public sealed class LlmFormatter : IDisposable
         return t;
     }
 
-    public void Dispose() => engine.Dispose();
+    public void Dispose()
+    {
+        lock (stateLock)
+        {
+            disposed = true;
+            CancelIdleTimer();
+        }
+        engine.Dispose();
+    }
 }

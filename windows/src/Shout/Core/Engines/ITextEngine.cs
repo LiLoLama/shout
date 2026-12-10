@@ -49,6 +49,15 @@ public interface ITextEngine : IDisposable
     /// <summary>„Aufwärmen", damit die erste echte Aufbereitung nicht länger dauert.</summary>
     Task WarmUpAsync(CancellationToken cancel = default);
 
+    /// <summary>
+    /// Gibt das Modell frei, damit es keinen Arbeitsspeicher mehr belegt (Leerlauf).
+    /// Danach steht <see cref="IsReady"/> auf false, und das nächste
+    /// <see cref="PrepareAsync"/> lädt wirklich neu. Dass dabei kein
+    /// <see cref="RespondAsync"/> läuft, stellt der Router sicher. Ein Anbieter hat
+    /// nichts zu entladen und tut hier nichts (Mac: TextEngine.unload).
+    /// </summary>
+    Task UnloadAsync();
+
     /// <summary>Ein Aufruf ans Modell. Wirft bei jedem Fehler; der Router entscheidet,
     /// was das für den Text bedeutet.</summary>
     Task<string> RespondAsync(string system, string user, float temperature,

@@ -144,7 +144,7 @@ internal sealed class StatisticsPage : PageBase, IRefreshablePage
             ? new TextBlock(profile, Theme.Body, Theme.Gray(0.9))
             : TextBlock.Body(Loc.T("shout. kann aus deinen Diktaten ein kurzes Profil deines Sprachstils erstellen — vollständig lokal.")), 0);
 
-        if (!app.FormatterReady && !generating)
+        if (!app.FormatterAvailable && !generating)
         {
             box.Add(TextBlock.Footnote(
                 Loc.T("Dafür muss „Text automatisch aufräumen“ eingeschaltet sein — das lädt das KI-Textmodell.")), 10);

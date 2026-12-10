@@ -44,7 +44,16 @@ das Windows-Pendant zu Sparkle in der Mac-App): beim Start wird still gegen die
 GitHub-Releases geprüft, eine neue Version im Hintergrund geladen und gemeldet,
 sobald sie bereitliegt — ein Neustart über das Tray-Menü übernimmt sie. Manuell
 geht es über **Tray-Menü → „Nach Aktualisierungen suchen …"** oder
-**Einstellungen → Unterstützen → Aktualisierung**.
+**Einstellungen → Allgemein → Automatisch aktualisieren → „Jetzt prüfen"**.
+
+## Neuigkeiten
+
+Die Windows-App führt ein eigenes Update-Log in `windows/CHANGELOG.md` (eigene
+Versionsnummern, nicht die der Mac-App; Format steht im Kopf der Datei). Die Datei
+wird in die Exe eingebettet. Die Seite **Neuigkeiten** zeigt alle Einträge bis zur
+laufenden Version; Einträge mit `zeigen: ja` erscheinen nach einem Update einmal im
+Fenster „Neu in shout.". Vor jedem Release einen Abschnitt für die neue Version
+ergänzen.
 
 ## Bauen
 

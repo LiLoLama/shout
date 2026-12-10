@@ -66,7 +66,7 @@ internal sealed class FilesPage : PageBase, IRefreshablePage
     private string Signature()
     {
         var jobs = string.Join(",", Jobs().Select(j => $"{j.Id}:{j.State}"));
-        return string.Join("|", app.TranscriberReady, app.FormatterReady, jobs);
+        return string.Join("|", app.TranscriberReady, app.FormatterAvailable, jobs);
     }
 
     private List<FileTranscriptionJob> Jobs()
@@ -144,7 +144,7 @@ internal sealed class FilesPage : PageBase, IRefreshablePage
             settings.Save();
         };
         panel.Add(Loc.T("Protokoll erstellen"),
-                  app.FormatterReady
+                  app.FormatterAvailable
                       ? Loc.T("Zusätzlich zum Rohtext ein Protokoll: Zusammenfassung, Kernpunkte und der gegliederte Text. Dauert bei langen Dateien deutlich länger.")
                       : Loc.T("Das Modell zum Aufbereiten ist noch nicht geladen. Sobald es bereit ist, lässt sich der Schalter umlegen — bis dahin kommt das Rohtranskript."),
                   minutes);

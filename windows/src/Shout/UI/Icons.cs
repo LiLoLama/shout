@@ -16,7 +16,7 @@ internal static class Icons
     {
         Mic, Book, History, Chart, Chip, Sync, Heart, Check, Close, Trash, Copy,
         Insert, ArrowRight, Sparkle, Warning, Refresh, Plus, Code, Coffee, Lock, LockOpen, Branch,
-        Keyboard,
+        Keyboard, Capsule, Gear,
     }
 
     /// <summary>Zeichnet das Icon zentriert in <paramref name="box"/>.</summary>
@@ -54,6 +54,8 @@ internal static class Icons
             case Kind.LockOpen: Lock(g, r, color, closed: false); break;
             case Kind.Branch: Branch(g, r, color); break;
             case Kind.Keyboard: Keyboard(g, r, color); break;
+            case Kind.Capsule: Capsule(g, r, color); break;
+            case Kind.Gear: Gear(g, r, color); break;
         }
         g.SmoothingMode = old;
     }
@@ -186,6 +188,44 @@ internal static class Icons
             new PointF(dial.X + a * 1.4f, dial.Y + dial.Height * 0.22f),
             new PointF(dial.X + a * 0.5f, dial.Y + dial.Height * 0.05f),
         });
+    }
+
+    /// capsule — die Aufnahme-Pille: waagerechte Kapsel mit drei Pegelstrichen.
+    private static void Capsule(Graphics g, RectangleF r, Color c)
+    {
+        using var pen = Stroke(c, r.Width, 0.09f);
+        var body = new RectangleF(r.X + r.Width * 0.06f, r.Y + r.Height * 0.28f, r.Width * 0.88f, r.Height * 0.44f);
+        using var path = Theme.Capsule(body);
+        g.DrawPath(pen, path);
+        var mid = body.Y + body.Height / 2f;
+        for (var i = 0; i < 3; i++)
+        {
+            var x = r.X + r.Width * (0.38f + i * 0.12f);
+            var half = r.Height * (i == 1 ? 0.10f : 0.06f);
+            g.DrawLine(pen, x, mid - half, x, mid + half);
+        }
+    }
+
+    /// gearshape — Zahnrad: Ring mit acht Zähnen und Loch.
+    private static void Gear(Graphics g, RectangleF r, Color c)
+    {
+        using var pen = Stroke(c, r.Width, 0.10f);
+        var cx = r.X + r.Width / 2f;
+        var cy = r.Y + r.Height / 2f;
+        var ring = r.Width * 0.30f;
+        g.DrawEllipse(pen, cx - ring, cy - ring, ring * 2, ring * 2);
+        var hole = r.Width * 0.11f;
+        g.DrawEllipse(pen, cx - hole, cy - hole, hole * 2, hole * 2);
+        using var toothPen = Stroke(c, r.Width, 0.15f);
+        for (var i = 0; i < 8; i++)
+        {
+            var a = i * Math.PI / 4;
+            var inner = ring + r.Width * 0.04f;
+            var outer = r.Width * 0.45f;
+            g.DrawLine(toothPen,
+                       cx + (float)(Math.Cos(a) * inner), cy + (float)(Math.Sin(a) * inner),
+                       cx + (float)(Math.Cos(a) * outer), cy + (float)(Math.Sin(a) * outer));
+        }
     }
 
     /// heart.fill — zwei Bögen plus Spitze.

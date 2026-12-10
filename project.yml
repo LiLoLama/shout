@@ -164,6 +164,9 @@ targets:
       # Eigener iOS-Asset-Katalog. Der bestehende Katalog unter Resources/
       # enthält ausschließlich das macOS-App-Icon.
       - path: Resources/iOSAssets.xcassets
+      # Update-Log der iPhone-App („Neuigkeiten“, „Neu in shout.“).
+      - path: CHANGELOG-iOS.md
+        buildPhase: resources
       # Dieselben Klang-Signale wie am Mac.
       - path: Resources/Audio
         includes:
@@ -225,6 +228,9 @@ targets:
           - SpeakerSeparator.swift
           - TextChunker.swift
           - AudioRecorder.swift
+          # Live-Text: liest während der Aufnahme mit (nur Transcribe 2 Nano).
+          - LiveCaption.swift
+          - LiveWords.swift
           - PersonalDictionary.swift
           - DictationHistory.swift
           - StatsStore.swift
@@ -234,6 +240,9 @@ targets:
           - HuggingFaceModels.swift
           - SoundCues.swift
           - Theme.swift
+          # Neuigkeiten: eigenes Update-Log, weil das iPhone eigene Versionen zählt.
+          - Changelog.swift
+          - WhatsNew.swift
           - Backup.swift
           # Vom Backup gebraucht (eigene Transforms des Scratchpads).
           - NoteTransforms.swift

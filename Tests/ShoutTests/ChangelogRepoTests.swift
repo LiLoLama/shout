@@ -17,6 +17,13 @@ final class ChangelogRepoTests: XCTestCase {
         XCTAssertEqual(ChangelogParser.parse(roh).count, abschnitte, "ein Abschnitt wurde übersprungen")
     }
 
+    func testIPhoneLogGueltig() throws {
+        let roh = try text("CHANGELOG-iOS.md")
+        let abschnitte = roh.components(separatedBy: "\n").filter { $0.hasPrefix("## ") }.count
+        XCTAssertGreaterThan(abschnitte, 0)
+        XCTAssertEqual(ChangelogParser.parse(roh).count, abschnitte, "ein Abschnitt im iPhone-Log wurde übersprungen")
+    }
+
     func testEintragFuerDieAktuelleVersion() throws {
         let yml = try text("project.yml")
         let zeile = try XCTUnwrap(yml.components(separatedBy: "\n").first { $0.contains("MARKETING_VERSION:") })

@@ -1239,5 +1239,9 @@ final class Loc: ObservableObject {
         "Zeigt die letzten Wörter. Nur mit Transcribe 2 Nano.": "Shows the latest words. Only with Transcribe 2 Nano.",
         "Zweimal tippen startet, einmal tippen fügt ein.": "Double-tap to start, tap once to insert.",
         "„Komma“, „neue Zeile“ …": "“comma”, “new line” …",
+        "Schnell & präzise": "Fast & precise",
+        "Live-Text beim Diktieren": "Live text while dictating",
+        "Neu in shout.": "New in shout.",
+        "Was sich mit den Updates geändert hat": "What changed with each update",
     ]
 }

@@ -81,8 +81,9 @@ enum ChangelogParser {
     }
 
     /// Die mitgelieferte Datei. `nil`, wenn sie fehlt oder nicht lesbar ist.
-    static func loadBundled(_ bundle: Bundle = .main) -> [ChangelogEntry]? {
-        guard let url = bundle.url(forResource: "CHANGELOG", withExtension: "md"),
+    /// Das iPhone zählt eigene Versionen und liest `CHANGELOG-iOS`.
+    static func loadBundled(_ bundle: Bundle = .main, resource: String = "CHANGELOG") -> [ChangelogEntry]? {
+        guard let url = bundle.url(forResource: resource, withExtension: "md"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         return parse(text)
     }

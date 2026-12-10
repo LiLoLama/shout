@@ -20,6 +20,10 @@ struct HomeView: View {
                     recordButton
                         .padding(.vertical, 8)
 
+                    if case .recording = engine.state, !engine.liveWords.isEmpty {
+                        liveWordsLine
+                    }
+
                     if case .recording = engine.state {
                         Button(role: .destructive) { engine.cancelRecording() } label: {
                             Label(Loc.t("Verwerfen"), systemImage: "xmark")
@@ -97,6 +101,27 @@ struct HomeView: View {
                 Text(Loc.t("Problem")).font(.subheadline).foregroundStyle(.secondary)
             }
         }
+    }
+
+    // MARK: - Live-Text
+
+    /// Die letzten Wörter während der Aufnahme: das neueste hell, ältere blasser.
+    private var liveWordsLine: some View {
+        let words = engine.liveWords
+        return HStack(spacing: 8) {
+            ForEach(Array(words.enumerated()), id: \.element.id) { index, word in
+                Text(word.text)
+                    .fontWeight(index == words.count - 1 ? .semibold : .regular)
+                    .foregroundStyle(.primary.opacity(index == words.count - 1 ? 1 : (index == words.count - 2 ? 0.6 : 0.38)))
+                    .transition(.opacity)
+            }
+        }
+        .font(.title3)
+        .lineLimit(1)
+        .padding(.horizontal, 24)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: words)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(words.map(\.text).joined(separator: " ")))
     }
 
     // MARK: - Aufnahme-Knopf

@@ -7,7 +7,8 @@ enum WhatsNewDecider {
     static let baseline = AppVersion("1.12.0")!
 
     static func entriesToShow(all: [ChangelogEntry], lastSeen: AppVersion?,
-                              current: AppVersion, onboardingDone: Bool) -> [ChangelogEntry] {
+                              current: AppVersion, onboardingDone: Bool,
+                              baseline: AppVersion = baseline) -> [ChangelogEntry] {
         // Neuinstallation: Das Onboarding stellt alles vor.
         guard onboardingDone else { return [] }
         let ab = lastSeen ?? baseline

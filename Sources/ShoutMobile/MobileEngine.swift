@@ -33,6 +33,8 @@ final class MobileEngine: ObservableObject {
     /// Ist das Modell zur Textaufbereitung geladen? Ohne das gibt es kein
     /// Protokoll — der Schalter auf der Dateien-Seite bleibt dann ausgegraut.
     @Published private(set) var formatterReady = false
+    /// Die zuletzt gesprochenen Wörter während der Aufnahme (Live-Text).
+    @Published private(set) var liveWords: [LiveWord] = []
     @Published var modelNote: String?
     @Published private(set) var failureNeedsSettings = false
 
@@ -64,6 +66,21 @@ final class MobileEngine: ObservableObject {
     /// laufende Aufnahme das Schließen des Fensters übersteht.
     let meetingRecorder = MeetingRecorder()
     private let sounds = SoundCues()
+    private let liveCaption = LiveCaption()
+
+    /// Live-Text wie am Mac: Stil „Live-Text“ (Schlüssel `pill.style`) und nur
+    /// mit Transcribe 2 Nano auf dem Gerät — alle anderen Erkenner sind dafür zu
+    /// langsam oder kosten je Durchgang eine Anfrage.
+    private var liveTextWanted: Bool {
+        (UserDefaults.standard.string(forKey: "pill.style") ?? "live") == "live"
+            && EngineSelection.decide(for: .audio) == .local
+            && UserDefaults.standard.string(forKey: "asrModel") == CohereModel.nano.rawValue
+    }
+
+    private func stopLiveText() {
+        liveCaption.stop()
+        liveWords = []
+    }
 
     // iOS-Default: Formatierung AUS — spart den zweiten Modell-Download und
     // Speicher; wer sie will, schaltet sie in den Einstellungen ein.
@@ -71,6 +88,11 @@ final class MobileEngine: ObservableObject {
         get { UserDefaults.standard.object(forKey: "formattingEnabled") as? Bool ?? false }
         set {
             UserDefaults.standard.set(newValue, forKey: "formattingEnabled")
+            // Wie am Mac: Mit eingeschalteter Aufbereitung bleibt das Modell
+            // geladen. Sonst entlädt der Formatter es nach 10 Minuten Leerlauf,
+            // und `format()` gäbe danach still den Rohtext zurück — es lädt
+            // (anders als Protokoll und Umformen) nicht selbst nach.
+            Task { await formatter.setKeepLoaded(newValue) }
             if newValue { loadFormatterIfNeeded() }
         }
     }
@@ -135,6 +157,7 @@ final class MobileEngine: ObservableObject {
 
     private func loadFormatterIfNeeded() {
         Task {
+            await formatter.setKeepLoaded(formattingEnabled)
             formatProgress = 0
             formatLoadingID = activeFormat
             await formatter.load { [weak self] frac in
@@ -278,6 +301,11 @@ final class MobileEngine: ObservableObject {
         do {
             try recorder.start()
             state = .recording
+            if liveTextWanted {
+                liveCaption.start(recorder: recorder, transcriber: transcriber) { [weak self] words in
+                    self?.liveWords = words
+                }
+            }
             if cameFromKeyboard { AppGroup.setPhase(.recording) }
             sounds.play(.start)
         } catch {
@@ -289,6 +317,7 @@ final class MobileEngine: ObservableObject {
 
     func cancelRecording() {
         guard state == .recording else { return }
+        stopLiveText()
         _ = recorder.stop()
         state = .idle
         level = 0
@@ -298,6 +327,7 @@ final class MobileEngine: ObservableObject {
 
     func stopAndProcess() {
         guard state == .recording else { return }
+        stopLiveText()
         let samples = recorder.stop()
         level = 0
         sounds.play(.stop)

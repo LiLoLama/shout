@@ -32,6 +32,17 @@ final class WhatsNewDeciderTests: XCTestCase {
         XCTAssertEqual(zeige("1.13.0", "1.14.1"), ["1.14.0"])
     }
 
+    /// Das iPhone zählt eigene Versionen und bringt seine eigene Basislinie mit.
+    func testEigeneBasislinieFuersIPhone() {
+        let iphone = [e("1.2.0", true), e("1.1.0", true)]
+        let gezeigt = WhatsNewDecider.entriesToShow(all: iphone, lastSeen: nil, current: AppVersion("1.2.0")!,
+                                                    onboardingDone: true, baseline: AppVersion("1.1.0")!)
+        XCTAssertEqual(gezeigt.map(\.version.description), ["1.2.0"])
+        // Mit der Mac-Basislinie (1.12.0) sähe das iPhone nie etwas.
+        XCTAssertEqual(WhatsNewDecider.entriesToShow(all: iphone, lastSeen: nil, current: AppVersion("1.2.0")!,
+                                                     onboardingDone: true), [])
+    }
+
     func testSchonGesehen() {
         XCTAssertEqual(zeige("1.15.0", "1.15.0"), [])
     }

@@ -10,6 +10,8 @@ struct MobileSettingsView: View {
     @AppStorage("speechCommandsEnabled") private var speechCommands = false
     @AppStorage("soundCuesEnabled") private var soundCues = true
     @AppStorage("autoStopEnabled") private var autoStop = false
+    /// Live-Text beim Diktieren — derselbe Schlüssel wie der Pillen-Stil am Mac.
+    @AppStorage("pill.style") private var pillStyle = "live"
     @AppStorage("silenceSeconds") private var silenceSeconds = 1.5
     @AppStorage("asrModel") private var asrModel = ModelCatalog.defaultASR
     @AppStorage("formatModel") private var formatModel = ModelCatalog.defaultFormatting
@@ -47,6 +49,10 @@ struct MobileSettingsView: View {
                     NavigationLink { dataPage } label: {
                         settingsLink(icon: "externaldrive", title: Loc.t("Backup & Übertragung"),
                                      detail: Loc.t("Daten zwischen Mac und iPhone übertragen"))
+                    }
+                    NavigationLink { MobileNewsView() } label: {
+                        settingsLink(icon: "sparkles", title: Loc.t("Neuigkeiten"),
+                                     detail: Loc.t("Was sich mit den Updates geändert hat"))
                     }
                 }
                 statsSection
@@ -159,6 +165,12 @@ struct MobileSettingsView: View {
             }
             Toggle(Loc.t("Sprachbefehle („Komma“, „neue Zeile“ …)"), isOn: $speechCommands)
             Toggle(Loc.t("Klang-Signale"), isOn: $soundCues)
+            VStack(alignment: .leading, spacing: 2) {
+                Toggle(Loc.t("Live-Text beim Diktieren"), isOn: Binding(
+                    get: { pillStyle == "live" }, set: { pillStyle = $0 ? "live" : "level" }))
+                Text(Loc.t("Zeigt die letzten Wörter. Nur mit Transcribe 2 Nano."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Toggle(Loc.t("Auto-Stopp bei Sprechpause"), isOn: $autoStop)
             if autoStop {
                 HStack {
@@ -307,6 +319,9 @@ struct MobileSettingsView: View {
     }
 
     private func modelProfile(_ option: ModelCatalog.Option) -> String {
+        // Nano steht hinter den Whisper-Modellen, ist aber kein noch größeres:
+        // nach Position bekäme es „Maximale Genauigkeit“ wie Whisper Turbo.
+        if option.kind == .cohere { return Loc.t("Schnell & präzise") }
         if let index = ModelCatalog.asr.firstIndex(of: option) {
             switch index {
             case 0: return Loc.t("Schnell")

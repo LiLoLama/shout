@@ -18,6 +18,8 @@ private struct RootView: View {
     @ObservedObject var engine: MobileEngine
     @ObservedObject private var loc = Loc.shared
     @AppStorage("didCompleteOnboardingIOS") private var didOnboard = false
+    /// „Neu in shout.“ — einmal nach einem Update (siehe `MobileChangelog`).
+    @State private var whatsNew: [ChangelogEntry] = []
     @State private var selectedTab = 0
 
     var body: some View {
@@ -44,8 +46,24 @@ private struct RootView: View {
         .id(loc.language)
         .tint(Color.shoutLive)
         .sheet(isPresented: .init(get: { !didOnboard }, set: { didOnboard = !$0 })) {
-            MobileOnboardingView(engine: engine) { didOnboard = true }
-                .interactiveDismissDisabled()
+            MobileOnboardingView(engine: engine) {
+                didOnboard = true
+                // Wer neu einsteigt, bekommt alles im Onboarding vorgestellt.
+                MobileChangelog.markCurrentSeen()
+            }
+            .interactiveDismissDisabled()
+        }
+        .sheet(isPresented: .init(get: { didOnboard && !whatsNew.isEmpty },
+                                  set: { if !$0 { whatsNew = []; MobileChangelog.markCurrentSeen() } })) {
+            MobileWhatsNewSheet(entries: whatsNew) {
+                whatsNew = []
+                MobileChangelog.markCurrentSeen()
+            }
+        }
+        .task {
+            let zeigen = MobileChangelog.toShow(onboardingDone: didOnboard)
+            if zeigen.isEmpty { if didOnboard { MobileChangelog.markCurrentSeen() } }
+            else { whatsNew = zeigen }
         }
         // Aus der shout-Tastatur geöffnet: auf den Diktier-Tab und aufnehmen.
         .onOpenURL { url in
